@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>카페 재고 체크</title>
+<meta name="claude:search" content="카페 월간 재고 체크용 모바일 도구. 창고를 먼저, 그다음 카페 구역 순서로 품목별 수량을 −/+ 버튼과 소수 칩으로 입력하고, 마지막에 단톡방에 붙여넣을 재고체크리스트 텍스트를 한 번에 복사한다. 재고 카운터, 인벤토리 체크리스트 앱 형태.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17100b);--card:light-dark(#ffffff,#211710);--ink:light-dark(#2a1a12,#f6ece1);--mute:light-dark(#86705f,#b6a291);--line:light-dark(#ecdfd1,#3a2a1f);--lat:light-dark(#f5e8d8,#2e2118);--esp:#2a1a12;--acc:#e0402f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--esp);color:#f6ece1;padding:18px 16px 16px;position:sticky;top:0;z-index:5}
+header .w{max-width:720px;margin:auto;display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:26px;line-height:1.1;font-weight:700;flex:1}
+header #pg{font-size:14px;color:#e8d6c4}
+header #pg b{color:#fff;font-size:20px}
+.bar{height:5px;background:#4a3326;border-radius:3px;overflow:hidden;width:100%}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+</style>
+<header><div class="w"><h1 id="ttl">재고 체크</h1><div id="pg"></div><div class="bar"><i id="pb"></i></div></div></header>
+
+<style>
+main{max-width:720px;margin:auto;padding:12px 12px 24px}
+.intro{color:var(--mute);font-size:14px;margin:4px 4px 12px}
+.tools{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.tg{border:1.5px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
+.tg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+section{margin-bottom:18px}
+h2{font-size:15px;margin:0 4px 8px;font-weight:700}
+.it{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.nm{font-weight:600;font-size:16px}
+.nm small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.f{margin-top:6px}
+.lb{display:block;font-size:13px;color:var(--mute);margin-bottom:2px}
+.r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.st{width:44px;height:44px;border-radius:12px;background:var(--lat);font-size:22px;font-weight:700}
+.v{width:72px;height:44px;border:1.5px solid var(--line);border-radius:12px;text-align:center;font-size:18px;font-weight:700;background:var(--bg)}
+.v.t{width:120px}
+.v::placeholder{color:var(--mute);font-weight:400;opacity:.6}
+.u{font-size:14px;color:var(--mute);min-width:24px}
+.same{margin-left:auto;font-size:13px;padding:8px 10px;border-radius:10px;border:1.5px dashed var(--line);color:var(--mute);min-height:40px}
+.ch{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:6px}
+.ch button{height:36px;border-radius:9px;background:var(--lat);font-size:14px}
+.ch button.on{background:var(--acc);color:#fff}
+.f.done .v{border-color:var(--acc);color:var(--acc)}
+.it.ok{border-color:light-dark(#f1b6ad,#6b2a22)}
+.it.ok .nm::after{content:" ✓";color:var(--acc)}
+.only .f.done,.only .it.ok{display:none}
+.only .it.ok .f{display:none}
+.empty{text-align:center;color:var(--mute);padding:40px 0}
+</style>
+<main id="m"></main>
+
+<style>
+.form label{display:block;font-size:14px;color:var(--mute);margin:14px 4px 4px}
+.form input{width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;background:var(--card)}
+.big{display:block;width:100%;height:54px;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;font-size:17px;margin-top:16px}
+.sub{display:block;width:100%;height:48px;border-radius:14px;border:1.5px solid var(--line);font-size:15px;margin-top:10px}
+textarea{width:100%;min-height:320px;border:1.5px solid var(--line);border-radius:14px;padding:12px;font:14px/1.55 "IBM Plex Sans KR",sans-serif;background:var(--card);color:var(--ink)}
+.warn{background:var(--lat);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+.warn b{color:var(--acc)}
+.steps{margin:6px 4px;padding-left:20px;color:var(--mute);font-size:14px}
+</style>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1.5px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav .w{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+nav button{height:52px;border-radius:12px;font-size:15px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+nav button small{font-size:12px;font-weight:400}
+nav button[aria-current=true]{background:var(--esp);color:#f6ece1}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--esp);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
+#toast.on{opacity:1}
+</style>
+<nav><div class="w" id="nv"></div></nav>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const W=(v,u='',l='창고',k='n')=>({loc:'w',v,u,l,k});
+const C=(v,u='',l='',k='n')=>({loc:'c',v,u,l,k});
+const P=(n,v)=>[n,n+' {a}',{a:C(v)}];
+const O=(n,v)=>[n,n+' 개봉 {a}',{a:C(v,'','개봉','f')}];
+const B=(n,a,b)=>[n,n+' {a} + {b}',{a:C(a,'','하부장'),b:C(b,'','쇼케이스')}];
+const N=(e,n,a,b)=>[n,e+' {a} (상부장 {b}개)',{a:C(a,'상자','밖에 나온 것'),b:C(b,'상자','상부장')}];
+const T=(n,v)=>[n,n+' {a}',{a:C(v,'','','t')}];
+
+const S=[
+['❤️1 창고',[
+ ['캐리어 2구','-캐리어 2구 개봉 {a} (묶음만 세기. 개봉은 x, 박스채 있는건 1박스라고 하기)',{a:W('0.2','박스','창고','f')},'뜯지 않은 묶음만 · 10개 중 2개면 0.2 · 안 뜯은 박스는 1'],
+ ['캐리어 4구','4구 {a}개',{a:W('44','개')}],
+ ['컵홀더 R(빨강)','-컵홀더 R(빨강) {a}',{a:W('0.8','박스','창고','f')},'1박스 = 10줄 · 8줄 남으면 0.8'],
+ ['컵홀더 L','-컵홀더 L {a}',{a:W('0.5','박스','창고','f')}],
+ ['홀리데이컵홀더 R','홀리데이컵홀더 R 개봉{a}',{a:W('0.4','박스','창고','f')}]]],
+['❤️1-2 아이스크림머신 아래 + 창고',[
+ ['드링킹리드 R','드링킹리드 R {c}줄 + (창고 {w}줄)',{c:C('4','줄'),w:W('16','줄')}],
+ ['드링킹리드 L','드링킹리드 L {c}줄',{c:C('3','줄')}],
+ ['돔뚜껑 R','돔뚜껑 R {c}줄 + (창고 {w}박스)',{c:C('4','줄'),w:W('1','박스')}],
+ ['돔뚜껑 L','돔뚜껑 L {c}줄',{c:C('4','줄')}],
+ ['핫리드','핫리드 {c}줄',{c:C('1','줄')}],
+ ['일회용나이프','일회용나이프 {c} + (창고 {w}줄)',{c:C('1','줄'),w:W('1','줄')}],
+ ['일회용포크','일회용포크 {c}줄 + (창고 {w}줄)',{c:C('2','줄'),w:W('5','줄')}],
+ ['일회용숟가락','일회용숟가락 {c}줄',{c:C('1','줄')}]]],
+['❤️1-3 일회용컵 (진열장 + 창고)',[
+ ['플라스틱 숏(S)','플라스틱 숏(S) 하부장 {a}줄 + 블랜더쪽 {b}개',{a:C('1','줄','하부장'),b:C('44','개','블랜더쪽 낱개')}],
+ ['플라스틱컵 R','플라스틱컵 R {c}줄 + (창고 {w}줄)',{c:C('4','줄'),w:W('12','줄')}],
+ ['플라스틱컵 L','플라스틱컵 L {c}줄',{c:C('3','줄')}],
+ ['플라스틱컵 M','플라스틱컵 M {c}줄',{c:C('2','줄')}],
+ ['엠블럼종이컵 숏(S)','엠블럼종이컵 숏(S) 하부장 {a} 블랜더쪽 {b}개',{a:C('1','줄','하부장'),b:C('12','개','블랜더쪽 낱개')}],
+ ['엠블럼종이컵 R','엠블럼종이컵 R {c}줄 + (창고 {w}줄)',{c:C('3','줄'),w:W('7','줄')}],
+ ['엠블럼종이컵 L','엠블럼종이컵 L {c}줄 + (창고 {w}박스)',{c:C('4','줄'),w:W('1','박스')}]]],
+['❤️1-4 컨디먼트바 + 창고',[
+ ['냅킨','냅킨 {c}개 + (창고 {w}개)',{c:C('7','개'),w:W('47','개')}]]],
+['🧡2. 키친 과일 냉장고',[
+ P('콜드브루 원액','2'),P('디카페인 콜드브루 원액','3'),P('소프트믹스','2'),P('돌체플레인요거트','1'),P('자몽톡 허니 블랙티','0'),P('식혜베이스','1'),P('수정과베이스','1'),O('다크초콜렛칩','0.3'),P('TS레몬시럽','1'),P('흑임자베이스','1')]],
+['💛2-1 과일냉장고 + 쇼케이스',[
+ ['플레인크림치즈','플레인크림치즈 과냉 {a} + 쇼케 아래 {b}',{a:C('0','','과일냉장고'),b:C('5','','쇼케이스 아래')}]]],
+['💚3. 싱크대 위',[P('페이퍼타올','26')]],
+['🩵4 아이스빈 아래',[
+ ['일반스트로우','일반스트로우 {c}+ (창고 {w}박스 + {x}봉)',{c:C('4'),w:W('1','박스','창고 박스'),x:W('3','봉','창고 낱봉')}],
+ P('버블스트로우','3'),P('맥스스트로우','3'),P('스플래쉬스틱(핫리드 구멍 막는것)','1'),P('물티슈','1'),
+ ['커피스틱','커피스틱 {a}봉 (빨강)',{a:C('1','봉')}],
+ T('소스용기(통+뚜껑)','개봉넉넉')]],
+['💙5. 커피머신 아래 냉장고',[
+ P('생크림 1L','1'),P('휘핑크림','1'),P('딸기베이스','2'),P('자몽농축액','1'),P('오렌지베이스','1'),P('복숭아베이스','2'),P('밀크연유베이스','1'),P('아이스티 복숭아','1'),P('아이스티 레몬','2')]],
+['💜6. 전자레인지 아래',[
+ O('애플시럽','0.8'),P('샤인머스캣베이스','1'),P('망고패션농축액','1'),P('레몬농축주스(레몬리)','1'),P('유자레몬베이스','2'),P('허니레몬베이스','1'),O('토스키카라멜소스','0.1'),P('초콜릿소스','1'),P('사양벌꿀','1'),P('단풍당시럽(메이플시럽)','1'),P('꿀생강청','1'),P('시나몬향시럽','1'),P('밀크티 베이스','1'),P('자몽쌕','1'),P('달고나향시럽','1'),P('뱅쇼시럽','1'),P('로우슈가 뱅쇼시럽','1'),O('솔티드카라멜시럽','0.6')]],
+['🩶7. 파우더통 상부장',[
+ P('카모마일','1'),P('크림카라멜','1'),P('그나와민트','1'),P('얼그레이','1'),O('대추칩(홀)','0.9'),P('잉글리쉬 블랙퍼스트(밀크티용)','1'),O('시나몬스틱','0.9')]],
+['🤍8. 파우더통 아래 서랍',[P('연유','2'),P('오틀리(오트우유)','3'),O('시나몬파우더(계피가루)','0.6')]],
+['🤎9. 파우더통 하부장',[P('헤이즐넛시럽','1'),P('바닐라향시럽','2'),P('슈가시럽','2')]],
+['🖤10. 병음료(하부장 + 쇼케이스)',[
+ B('분다버그핑크','14','5'),B('분다버그망고','11','5'),B('콤부차 석류','5','5'),B('피지워터','27','5'),B('유기농주스 사.딸.케','0','8'),B('유기농주스 사.오.케','0','6'),B('스파클링 워터','11','5')]],
+['💖11. 파우더 & 토핑류',[
+ P('초콜릿P','1'),P('민트초코P','1'),P('블랙티P','1'),P('율무P','1'),P('바닐라빈P','1'),P('그린티P','1'),P('요거트P','1'),P('치즈마스카포네P','1'),P('현미 미숫가루P','1'),P('쉐이크P','1'),P('말차P','0'),P('쑥P','0'),O('초코쉘','0.2'),P('자바칩파우더','1'),P('나타드코코','1'),P('블루베리리플잼','2'),
+ ['탄산수','탄산수 {a}박스',{a:C('2','박스')}]]],
+['💝12. 떠먹이스패츌러 아래 + 오븐 상부장',[
+ P('직사각포장필름','1'),P('마카롱포장필름','1'),P('파운드케이크필름','2'),P('플레이팅종이받침','3'),P('무상봉투(대)','1'),P('베이글투명봉투','1'),
+ T('샌드위치포장봉투(멜트파니니봉투)','넉넉'),
+ ['고로케봉투','고로케봉투 개봉{a} ({b}개)',{a:C('0.1','','개봉','f'),b:C('10','개','낱개 수')}]]],
+['💞13. 숫자초',[
+ N('0️⃣','숫자초 0','1','2'),N('1️⃣','숫자초 1','1','1'),N('2️⃣','숫자초 2','2','3'),N('3️⃣','숫자초 3','1','1'),N('4️⃣','숫자초 4','1','1'),N('5️⃣','숫자초 5','1','1'),N('6️⃣','숫자초 6','1','1'),N('7️⃣','숫자초 7','1','1'),N('8️⃣','숫자초 8','1','1'),N('9️⃣','숫자초 9','1','1'),N('하트초 레드❤️','하트초 레드','1','3')]]
+];
+
+const FI={};
+S.forEach(([h,its],si)=>its.forEach((it,ii)=>{for(const k in it[2]){const f=it[2][k];f.id=si+'.'+ii+'.'+k;FI[f.id]=f}}));
+
+const KEY='cafe-inv-v1';
+let st={cur:{},last:{},mgr:'',staff:'',date:''};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lastOf=f=>st.last[f.id]??f.v;
+const has=f=>st.cur[f.id]!=null&&st.cur[f.id]!=='';
+const num=s=>s==null||s===''||isNaN(+s)?null:+s;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+if(!st.date)st.date=today();
+
+const m=document.getElementById('m'),pg=document.getElementById('pg'),pb=document.getElementById('pb'),nv=document.getElementById('nv'),ttl=document.getElementById('ttl');
+const TABS=[['i','정보'],['w','창고'],['c','카페'],['r','결과']];
+let tab='i',only=false;
+
+const fieldsOf=loc=>Object.values(FI).filter(f=>f.loc===loc);
+const cnt=loc=>{const a=fieldsOf(loc);return [a.filter(has).length,a.length]};
+
+function prog(){
+  const [wd,wt]=cnt('w'),[cd,ct]=cnt('c');
+  let d,t;
+  if(tab==='w'){d=wd;t=wt}else if(tab==='c'){d=cd;t=ct}else{d=wd+cd;t=wt+ct}
+  pg.innerHTML='<b>'+d+'</b> / '+t;
+  pb.style.width=(t?d/t*100:0)+'%';
+  nv.innerHTML=TABS.map(([k,n])=>{let s='';if(k==='w')s=wd+'/'+wt;if(k==='c')s=cd+'/'+ct;return '<button data-t="'+k+'" aria-current="'+(k===tab)+'">'+n+(s?'<small>'+s+'</small>':'')+'</button>'}).join('');
+  document.querySelectorAll('.it').forEach(el=>el.classList.toggle('ok',[...el.querySelectorAll('.f')].every(x=>x.classList.contains('done'))));
+}
+
+function fld(f,showLab){
+  const cur=st.cur[f.id]??'',last=lastOf(f);
+  const lab=showLab&&f.l&&f.l!=='창고'?'<span class="lb">'+esc(f.l)+'</span>':'';
+  const ctl=f.k==='t'
+    ?'<input class="v t" type="text" value="'+esc(cur)+'" placeholder="'+esc(last)+'" aria-label="'+esc(f.l||'수량')+'">'
+    :'<button class="st" data-d="-1" aria-label="빼기">−</button><input class="v" type="text" inputmode="decimal" value="'+esc(cur)+'" placeholder="'+esc(last)+'" aria-label="'+esc(f.l||'수량')+'"><button class="st" data-d="1" aria-label="더하기">+</button>';
+  let chips='';
+  if(f.k==='f')chips='<div class="ch">'+['0','0.1','0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9'].map(x=>'<button data-v="'+x+'"'+(cur===x?' class="on"':'')+'>'+x+'</button>').join('')+'</div>';
+  if(f.k==='t')chips='<div class="ch">'+['넉넉','개봉넉넉','부족','0'].map(x=>'<button data-v="'+x+'"'+(cur===x?' class="on"':'')+'>'+x+'</button>').join('')+'</div>';
+  return '<div class="f'+(cur!==''?' done':'')+'" data-id="'+f.id+'">'+lab+'<div class="r">'+ctl+'<span class="u">'+esc(f.u)+'</span><button class="same">지난번 '+esc(last)+'</button></div>'+chips+'</div>';
+}
+
+function stepView(loc){
+  const intro=loc==='w'
+    ?'창고에 있는 것부터 세요. 카페와 창고 두 곳에 있는 품목은 여기서 창고 몫만 입력하면 돼요.'
+    :'카페 구역이에요. 창고 몫은 앞에서 입력했으니 카페에 있는 것만 세면 돼요.';
+  const body=S.map(([h,its])=>{
+    const rows=its.map(([n,t,fs,hint])=>{
+      const ks=Object.keys(fs).filter(k=>fs[k].loc===loc);
+      if(!ks.length)return '';
+      const multi=ks.length>1;
+      return '<div class="it"><div class="nm">'+esc(n)+(hint?'<small>'+esc(hint)+'</small>':'')+'</div>'+ks.map(k=>fld(fs[k],multi||!!fs[k].l)).join('')+'</div>';
+    }).join('');
+    return rows?'<section><h2>'+esc(h)+'</h2>'+rows+'</section>':'';
+  }).join('');
+  return '<p class="intro">'+intro+' 회색 숫자는 지난번 값이고, 그대로면 \'지난번\' 버튼을 누르면 돼요.</p><div class="tools"><button class="tg" id="only" aria-pressed="'+only+'">남은 것만 보기</button></div><div class="'+(only?'only':'')+'" id="lst">'+body+'</div>'+(loc==='w'?'<button class="big" data-go="c">카페로 넘어가기</button>':'<button class="big" data-go="r">결과 보기</button>');
+}
+
+const WD=['일','월','화','수','목','금','토'];
+function header(){
+  const [y,mo,d]=(st.date||today()).split('-').map(Number);
+  const wd=WD[new Date(y,mo-1,d).getDay()];
+  return ['재고체크리스트 (✔:단종 or 시즌 카운팅)','','✅발주체크일 : '+mo+'월 '+d+'일 ('+wd+')','✅체크자 : 매니저 - '+(st.mgr||'이름')+' ,스탭 - '+(st.staff||'이름'),''];
+}
+function build(){
+  const L=header(),miss=[];
+  S.forEach(([h,its])=>{
+    L.push(h);
+    its.forEach(([n,t,fs])=>{
+      L.push(t.replace(/\{(\w)\}/g,(_,k)=>{const f=fs[k];if(has(f))return st.cur[f.id];miss.push(n+(f.loc==='w'?' (창고)':''));return '_'}));
+    });
+    L.push('');
+  });
+  return [L.join('\n').trim(),miss];
+}
+
+function infoView(){
+  return '<div class="form"><p class="intro">한 달에 한 번, 창고부터 세고 카페로 넘어가요. 다 끝나면 결과에서 복사해서 단톡방에 붙여넣으면 돼요.</p>'
+  +'<label for="dt">발주체크일</label><input id="dt" type="date" value="'+esc(st.date)+'">'
+  +'<label for="mg">매니저 이름</label><input id="mg" type="text" value="'+esc(st.mgr)+'" placeholder="이름">'
+  +'<label for="sf">스탭 이름</label><input id="sf" type="text" value="'+esc(st.staff)+'" placeholder="이름">'
+  +'<button class="big" data-go="w">창고부터 시작</button>'
+  +'<button class="sub" id="reset">새로 시작 (입력값 비우기)</button>'
+  +'<ol class="steps"><li>숫자칸이 비어 있으면 지난번 값이 회색으로 보여요.</li><li>−/+는 지난번 값에서 시작해요.</li><li>개봉 품목은 0.1~0.9 버튼으로 바로 골라요.</li><li>결과에서 복사하면 이번 값이 다음 달 기본값으로 저장돼요.</li></ol></div>';
+}
+
+function resultView(){
+  const [txt,miss]=build();
+  return (miss.length?'<div class="warn"><b>'+miss.length+'개 미입력</b> · 결과에 _로 표시돼요<br>'+esc(miss.slice(0,12).join(', '))+(miss.length>12?' 외 '+(miss.length-12)+'개':'')+'</div>':'<div class="warn">전부 입력했어요.</div>')
+  +'<textarea id="out" aria-label="결과 텍스트">'+esc(txt)+'</textarea>'
+  +'<button class="big" id="copy">복사하기</button>'
+  +'<p class="intro">복사하면 이번에 입력한 값이 다음 달 기본값(회색 숫자)으로 저장돼요. 텍스트는 복사 전에 직접 고쳐도 돼요.</p>';
+}
+
+function go(t){
+  tab=t;
+  ttl.textContent=t==='w'?'창고':t==='c'?'카페':t==='r'?'결과':'재고 체크';
+  m.innerHTML=t==='i'?infoView():t==='r'?resultView():stepView(t);
+  prog();window.scrollTo(0,0);
+}
+
+function setVal(fe,f,v,write){
+  if(v==='')delete st.cur[f.id];else st.cur[f.id]=v;
+  if(write)fe.querySelector('.v').value=v;
+  fe.classList.toggle('done',v!=='');
+  fe.querySelectorAll('.ch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  save();prog();
+}
+
+let toastT;
+function toast(s){const t=document.getElementById('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800)}
+
+let armed=false;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t){go(b.dataset.t);return}
+  if(b.dataset.go){go(b.dataset.go);return}
+  if(b.id==='only'){only=!only;b.setAttribute('aria-pressed',only);document.getElementById('lst').classList.toggle('only',only);return}
+  if(b.id==='reset'){
+    if(!armed){armed=true;b.textContent='한 번 더 누르면 이번 입력값이 비워져요';setTimeout(()=>{armed=false;b.textContent='새로 시작 (입력값 비우기)'},3000);return}
+    st.cur={};st.date=today();save();armed=false;go('i');toast('비웠어요. 지난번 값은 그대로예요');return;
+  }
+  if(b.id==='copy'){
+    const ta=document.getElementById('out');
+    const done=()=>{st.last=Object.assign({},st.last,st.cur);save();toast('복사됨 · 다음 달 기본값으로 저장')};
+    const fb=()=>{ta.select();try{document.execCommand('copy');done()}catch(x){toast('텍스트를 길게 눌러 복사해 주세요')}};
+    try{navigator.clipboard.writeText(ta.value).then(done,fb)}catch(x){fb()}
+    return;
+  }
+  const fe=b.closest('.f');if(!fe)return;
+  const f=FI[fe.dataset.id];
+  let v;
+  if(b.dataset.d){
+    const base=num(st.cur[f.id])??num(lastOf(f))??0;
+    const step=f.k==='f'?0.1:1;
+    v=String(Math.max(0,Math.round((base+step*+b.dataset.d)*10)/10));
+  }else if(b.classList.contains('same'))v=String(lastOf(f));
+  else if('v' in b.dataset)v=b.dataset.v;
+  else return;
+  setVal(fe,f,v,true);
+});
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.id==='dt'){st.date=el.value;save();return}
+  if(el.id==='mg'){st.mgr=el.value.trim();save();return}
+  if(el.id==='sf'){st.staff=el.value.trim();save();return}
+  const fe=el.closest&&el.closest('.f');if(!fe)return;
+  setVal(fe,FI[fe.dataset.id],el.value.trim(),false);
+});
+
+go('i');
+}
+</script>
+</body>
