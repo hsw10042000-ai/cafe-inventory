@@ -25,10 +25,12 @@ header .w{max-width:720px;margin:auto;display:flex;align-items:end;gap:12px;flex
 header h1{margin:0;font-size:26px;line-height:1.1;font-weight:700;flex:1}
 header #pg{font-size:14px;color:#e8d6c4}
 header #pg b{color:#fff;font-size:20px}
+header #sy{width:100%;font-size:12px;color:#e8d6c4;margin-top:-6px}
+header #sy:empty{display:none}
 .bar{height:5px;background:#4a3326;border-radius:3px;overflow:hidden;width:100%}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 </style>
-<header><div class="w"><h1 id="ttl">재고 체크</h1><div id="pg"></div><div class="bar"><i id="pb"></i></div></div></header>
+<header><div class="w"><h1 id="ttl">재고 체크</h1><div id="pg"></div><div id="sy" role="status"></div><div class="bar"><i id="pb"></i></div></div></header>
 
 <style>
 main{max-width:720px;margin:auto;padding:12px 12px 24px}
@@ -166,6 +168,12 @@ const num=s=>s==null||s===''||isNaN(+s)?null:+s;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 if(!st.date)st.date=today();
 
+// 직원끼리 공유: Google Apps Script 웹앱 주소. 비어 있으면 폰에만 저장(공유 안 함)
+const API='';
+const CK='cafe-inv-code';
+let code='';
+try{code=localStorage.getItem(CK)||'';const q=new URLSearchParams(location.search).get('k');if(q){code=q;localStorage.setItem(CK,q);history.replaceState(null,'',location.pathname)}}catch(e){}
+
 const m=document.getElementById('m'),pg=document.getElementById('pg'),pb=document.getElementById('pb'),nv=document.getElementById('nv'),ttl=document.getElementById('ttl');
 const TABS=[['i','정보'],['w','창고'],['c','카페'],['r','결과']];
 let tab='i',only=false;
@@ -231,6 +239,7 @@ function build(){
 
 function infoView(){
   return '<div class="form"><p class="intro">한 달에 한 번, 창고부터 세고 카페로 넘어가요. 다 끝나면 결과에서 복사해서 단톡방에 붙여넣으면 돼요.</p>'
+  +(API?'<label for="cd">매장 코드 (직원끼리 같은 값을 보려면 필요해요)</label><input id="cd" type="text" value="'+esc(code)+'" placeholder="매니저에게 받은 코드" autocomplete="off"><button class="sub" id="share">코드 포함된 링크 복사 (직원에게 보내기)</button>':'')
   +'<label for="dt">발주체크일</label><input id="dt" type="date" value="'+esc(st.date)+'">'
   +'<label for="mg">매니저 이름</label><input id="mg" type="text" value="'+esc(st.mgr)+'" placeholder="이름">'
   +'<label for="sf">스탭 이름</label><input id="sf" type="text" value="'+esc(st.staff)+'" placeholder="이름">'
@@ -242,16 +251,16 @@ function infoView(){
 function resultView(){
   const [txt,miss]=build();
   return (miss.length?'<div class="warn"><b>'+miss.length+'개 미입력</b> · 결과에 _로 표시돼요<br>'+esc(miss.slice(0,12).join(', '))+(miss.length>12?' 외 '+(miss.length-12)+'개':'')+'</div>':'<div class="warn">전부 입력했어요.</div>')
-  +'<textarea id="out" aria-label="결과 텍스트">'+esc(txt)+'</textarea>'
+  +'<textarea id="out" data-o="'+esc(txt)+'" aria-label="결과 텍스트">'+esc(txt)+'</textarea>'
   +'<button class="big" id="copy">복사하기</button>'
   +'<p class="intro">복사하면 이번에 입력한 값이 다음 달 기본값(회색 숫자)으로 저장돼요. 텍스트는 복사 전에 직접 고쳐도 돼요.</p>';
 }
 
-function go(t){
+function go(t,keep){
   tab=t;
   ttl.textContent=t==='w'?'창고':t==='c'?'카페':t==='r'?'결과':'재고 체크';
   m.innerHTML=t==='i'?infoView():t==='r'?resultView():stepView(t);
-  prog();window.scrollTo(0,0);
+  prog();if(!keep)window.scrollTo(0,0);
 }
 
 function setVal(fe,f,v,write){
@@ -259,7 +268,62 @@ function setVal(fe,f,v,write){
   if(write)fe.querySelector('.v').value=v;
   fe.classList.toggle('done',v!=='');
   fe.querySelectorAll('.ch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  save();prog();
+  save();prog();queue(f.id,v);
+}
+
+// ---- 공유 동기화 (API가 있을 때만) ----
+const sy=document.getElementById('sy');
+let pend={},meta={},ops=[],busy=false,again=false,ft;
+const hm=()=>{const d=new Date();return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+function queue(id,v){pend[id]=v===''?null:v;soon()}
+function queueMeta(k,v){meta[k]=v;soon()}
+function soon(){if(!API)return;clearTimeout(ft);ft=setTimeout(()=>sync(),700)}
+async function sync(op){
+  if(op)ops.push(op);
+  if(!API)return;
+  if(!code){sy.textContent='매장 코드를 넣으면 직원끼리 공유돼요 · 지금은 이 폰에만 저장';return}
+  if(busy){again=true;return}
+  busy=true;clearTimeout(ft);
+  const sent=pend,sm=meta,so=ops;pend={};meta={};ops=[];
+  const back=()=>{pend=Object.assign(sent,pend);meta=Object.assign(sm,meta);ops=so.concat(ops)};
+  sy.textContent='저장 중…';
+  let ok=false;
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code,cur:sent,meta:sm,ops:so})});
+    const j=await r.json();
+    if(j.ok){
+      ok=true;
+      if(!j.st.rev&&(Object.keys(st.cur).length||Object.keys(st.last).length)){
+        // 서버가 비어 있으면 이 폰의 기존 값을 처음 한 번 올림
+        ops.push({op:'seed',cur:st.cur,last:st.last,mgr:st.mgr,staff:st.staff,date:st.date});again=true;
+      }else applyRemote(j.st);
+      sy.textContent='직원끼리 공유 중 · '+hm()+' 저장됨';
+    }else{back();sy.textContent=j.err==='code'?'매장 코드가 맞지 않아요 · 이 폰에만 저장됨':'공유 저장 실패 · 이 폰에는 저장됨'}
+  }catch(e){back();sy.textContent='연결 안 됨 · 이 폰에는 저장됨, 연결되면 다시 보내요'}
+  busy=false;
+  if(again&&ok){again=false;sync()}else again=false;
+}
+function applyRemote(r){
+  const cur=Object.assign({},r.cur||{});
+  for(const k in pend){if(pend[k]==null)delete cur[k];else cur[k]=pend[k]}
+  const pick=k=>k in meta?meta[k]:(r[k]||st[k]||'');
+  const nx={cur,last:r.last||{},mgr:pick('mgr'),staff:pick('staff'),date:pick('date')};
+  const was=JSON.stringify({cur:st.cur,last:st.last,mgr:st.mgr,staff:st.staff,date:st.date});
+  Object.assign(st,nx);save();
+  if(JSON.stringify(nx)!==was)refresh();
+}
+function refresh(){
+  const a=document.activeElement;
+  if(tab==='i'){[['dt','date'],['mg','mgr'],['sf','staff']].forEach(([id,k])=>{const el=document.getElementById(id);if(el&&el!==a)el.value=st[k]})}
+  else if(tab==='r'){const o=document.getElementById('out');if(o&&o!==a&&o.value===o.dataset.o)go('r',true)}
+  else document.querySelectorAll('.f').forEach(fe=>{
+    const f=FI[fe.dataset.id],v=st.cur[f.id]??'',l=lastOf(f),inp=fe.querySelector('.v');
+    if(inp!==a)inp.value=v;
+    inp.placeholder=l;fe.querySelector('.same').textContent='지난번 '+l;
+    fe.classList.toggle('done',v!=='');
+    fe.querySelectorAll('.ch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  });
+  prog();
 }
 
 let toastT;
@@ -273,11 +337,18 @@ document.addEventListener('click',e=>{
   if(b.id==='only'){only=!only;b.setAttribute('aria-pressed',only);document.getElementById('lst').classList.toggle('only',only);return}
   if(b.id==='reset'){
     if(!armed){armed=true;b.textContent='한 번 더 누르면 이번 입력값이 비워져요';setTimeout(()=>{armed=false;b.textContent='새로 시작 (입력값 비우기)'},3000);return}
-    st.cur={};st.date=today();save();armed=false;go('i');toast('비웠어요. 지난번 값은 그대로예요');return;
+    st.cur={};st.date=today();save();armed=false;pend={};delete meta.date;sync({op:'reset',date:st.date});go('i');toast('비웠어요. 지난번 값은 그대로예요');return;
+  }
+  if(b.id==='share'){
+    if(!code){toast('먼저 매장 코드를 넣어 주세요');return}
+    const u=location.origin+location.pathname+'?k='+encodeURIComponent(code);
+    const ok=()=>toast('링크 복사됨 · 단톡방에 붙여넣기');
+    try{navigator.clipboard.writeText(u).then(ok,()=>prompt('이 링크를 복사하세요',u))}catch(x){prompt('이 링크를 복사하세요',u)}
+    return;
   }
   if(b.id==='copy'){
     const ta=document.getElementById('out');
-    const done=()=>{st.last=Object.assign({},st.last,st.cur);save();toast('복사됨 · 다음 달 기본값으로 저장')};
+    const done=()=>{st.last=Object.assign({},st.last,st.cur);save();sync({op:'commit',text:ta.value});toast('복사됨 · 다음 달 기본값으로 저장')};
     const fb=()=>{ta.select();try{document.execCommand('copy');done()}catch(x){toast('텍스트를 길게 눌러 복사해 주세요')}};
     try{navigator.clipboard.writeText(ta.value).then(done,fb)}catch(x){fb()}
     return;
@@ -296,14 +367,20 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{
   const el=e.target;
-  if(el.id==='dt'){st.date=el.value;save();return}
-  if(el.id==='mg'){st.mgr=el.value.trim();save();return}
-  if(el.id==='sf'){st.staff=el.value.trim();save();return}
+  if(el.id==='dt'){st.date=el.value;save();queueMeta('date',st.date);return}
+  if(el.id==='mg'){st.mgr=el.value.trim();save();queueMeta('mgr',st.mgr);return}
+  if(el.id==='sf'){st.staff=el.value.trim();save();queueMeta('staff',st.staff);return}
+  if(el.id==='cd'){code=el.value.trim();try{localStorage.setItem(CK,code)}catch(x){}soon();return}
   const fe=el.closest&&el.closest('.f');if(!fe)return;
   setVal(fe,FI[fe.dataset.id],el.value.trim(),false);
 });
 
 go('i');
+if(API){
+  sync();
+  setInterval(()=>{if(document.visibilityState==='visible')sync()},15000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+}
 }
 </script>
 </body>

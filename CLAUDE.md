@@ -19,6 +19,10 @@
   - 단축 헬퍼: `P` 일반, `O` 개봉(소수), `B` 병음료(하부장+쇼케이스), `N` 숫자초, `T` 텍스트
 - 저장: `localStorage` 키 `cafe-inv-v1` → `{cur, last, mgr, staff, date}`
   - `cur` 이번 입력값, `last` 지난달 값(복사 버튼 누를 때 cur로 갱신)
+- 공유 저장(직원끼리 같은 값): `index.html`의 `API` = Google Apps Script 웹앱 주소. 비어 있으면 폰에만 저장
+  - 서버 코드는 `apps-script.gs` (스프레드시트 `data!A1`에 상태 JSON, 복사할 때 `기록` 시트에 결과 한 줄씩)
+  - 매장 코드는 Apps Script의 `CODE`에만 적고 저장소에 올리지 않음. 폰은 `localStorage` 키 `cafe-inv-code`, 링크 `?k=코드`로도 받음
+  - 필드 단위로 보냄(`cur`, `meta`, `ops: reset/commit/seed`), 15초마다 + 화면 돌아올 때 받아옴. 같은 칸은 마지막에 쓴 값이 남음
   - 필드 id는 `구역인덱스.품목인덱스.필드키` → **품목 순서를 바꾸면 저장된 값이 어긋나므로**, 순서를 바꿀 땐 id를 이름 기반으로 바꾸거나 저장값을 변환할 것
 
 ## 재고 표기 규칙 (현장 규칙)
