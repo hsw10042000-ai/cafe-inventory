@@ -72,6 +72,7 @@ h2{font-size:15px;margin:0 4px 8px;font-weight:700}
 textarea{width:100%;min-height:320px;border:1.5px solid var(--line);border-radius:14px;padding:12px;font:14px/1.55 "IBM Plex Sans KR",sans-serif;background:var(--card);color:var(--ink)}
 .warn{background:var(--lat);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
 .warn b{color:var(--acc)}
+.form textarea{min-height:120px;font-size:16px}
 .steps{margin:6px 4px;padding-left:20px;color:var(--mute);font-size:14px}
 </style>
 
@@ -237,6 +238,33 @@ function build(){
   return [L.join('\n').trim(),miss];
 }
 
+// 단톡방에 올린 결과 텍스트를 읽어 지난번 값을 뽑아냄. 띄어쓰기 차이는 무시
+const norm=s=>s.normalize('NFC').replace(/[\s\uFE0F\u200B]/g,'');
+function parseText(text){
+  const lines=text.split('\n').map(norm).filter(Boolean),vals={},miss=[];
+  S.forEach(([h,its])=>its.forEach(([n,t,fs])=>{
+    const keys=[];
+    const src=t.split(/(\{\w\})/).map(p=>{
+      const k=(p.match(/^\{(\w)\}$/)||[])[1];
+      if(!k)return norm(p).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      keys.push(k);
+      return fs[k].k==='t'?'(.+?)':'(\\d*\\.?\\d+|개봉넉넉|넉넉|부족|_)';
+    }).join('');
+    const re=new RegExp('^'+src+'$');
+    let hit;for(const l of lines){hit=l.match(re);if(hit)break}
+    if(!hit){miss.push(n);return}
+    keys.forEach((k,i)=>{if(hit[i+1]!=='_')vals[fs[k].id]=hit[i+1]});
+  }));
+  return [vals,miss];
+}
+function importLast(){
+  const [vals,miss]=parseText(document.getElementById('imp').value),n=Object.keys(vals).length;
+  const msg=document.getElementById('impmsg');
+  if(!n){msg.textContent='읽은 값이 없어요. 결과 텍스트를 통째로 붙여넣었는지 확인해 주세요.';return}
+  st.last=Object.assign({},st.last,vals);save();sync({op:'last',last:vals});
+  msg.textContent='지난번 값 '+n+'칸을 바꿨어요.'+(miss.length?' 못 읽은 품목 '+miss.length+'개(이전 값 유지): '+miss.slice(0,12).join(', ')+(miss.length>12?' 외 '+(miss.length-12)+'개':''):'');
+}
+
 function infoView(){
   return '<div class="form"><p class="intro">한 달에 한 번, 창고부터 세고 카페로 넘어가요. 다 끝나면 결과에서 복사해서 단톡방에 붙여넣으면 돼요.</p>'
   +(API?'<label for="cd">매장 코드 (직원끼리 같은 값을 보려면 필요해요)</label><input id="cd" type="text" value="'+esc(code)+'" placeholder="매니저에게 받은 코드" autocomplete="off"><button class="sub" id="share">코드 포함된 링크 복사 (직원에게 보내기)</button>':'')
@@ -245,6 +273,8 @@ function infoView(){
   +'<label for="sf">스탭 이름</label><input id="sf" type="text" value="'+esc(st.staff)+'" placeholder="이름">'
   +'<button class="big" data-go="w">창고부터 시작</button>'
   +'<button class="sub" id="reset">새로 시작 (입력값 비우기)</button>'
+  +'<label for="imp">지난번 값 불러오기 (단톡방의 재고 글을 통째로 붙여넣기)</label><textarea id="imp" placeholder="재고체크리스트 …"></textarea>'
+  +'<button class="sub" id="impbtn">이 글로 지난번 값 바꾸기</button><p class="intro" id="impmsg" role="status"></p>'
   +'<ol class="steps"><li>숫자칸이 비어 있으면 지난번 값이 회색으로 보여요.</li><li>−/+는 지난번 값에서 시작해요.</li><li>개봉 품목은 0.1~0.9 버튼으로 바로 골라요.</li><li>결과에서 복사하면 이번 값이 다음 달 기본값으로 저장돼요.</li></ol></div>';
 }
 
@@ -339,6 +369,7 @@ document.addEventListener('click',e=>{
     if(!armed){armed=true;b.textContent='한 번 더 누르면 이번 입력값이 비워져요';setTimeout(()=>{armed=false;b.textContent='새로 시작 (입력값 비우기)'},3000);return}
     st.cur={};st.date=today();save();armed=false;pend={};delete meta.date;sync({op:'reset',date:st.date});go('i');toast('비웠어요. 지난번 값은 그대로예요');return;
   }
+  if(b.id==='impbtn'){importLast();return}
   if(b.id==='share'){
     if(!code){toast('먼저 매장 코드를 넣어 주세요');return}
     const u=location.origin+location.pathname+'?k='+encodeURIComponent(code);

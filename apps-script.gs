@@ -32,6 +32,7 @@ function handle(p) {
 
     ops.forEach(o => {
       if (o.op === 'reset') { d.cur = {}; d.date = o.date || ''; w = true; }
+      if (o.op === 'last') { Object.assign(d.last, o.last || {}); w = true; }
       if (o.op === 'seed' && !d.rev) {
         d.cur = o.cur || {}; d.last = o.last || {};
         d.mgr = o.mgr || ''; d.staff = o.staff || ''; d.date = o.date || ''; w = true;
