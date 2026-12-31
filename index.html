@@ -170,7 +170,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 if(!st.date)st.date=today();
 
 // 직원끼리 공유: Google Apps Script 웹앱 주소. 비어 있으면 폰에만 저장(공유 안 함)
-const API='';
+const API='https://script.google.com/macros/s/AKfycbw6zlpzfpFmYZLp187PvNX5tFZAT3GTXp7yEKN6ICQw7SJGpLWHDkPkBdR7kHb_uxA/exec';
 const CK='cafe-inv-code';
 let code='';
 try{code=localStorage.getItem(CK)||'';const q=new URLSearchParams(location.search).get('k');if(q){code=q;localStorage.setItem(CK,q);history.replaceState(null,'',location.pathname)}}catch(e){}
