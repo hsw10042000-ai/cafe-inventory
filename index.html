@@ -54,6 +54,7 @@ h2{font-size:15px;margin:0 4px 8px;font-weight:700}
 .same{margin-left:auto;font-size:13px;padding:8px 10px;border-radius:10px;border:1.5px dashed var(--line);color:var(--mute);min-height:40px}
 .ch{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:6px}
 .ch button{height:36px;border-radius:9px;background:var(--lat);font-size:14px}
+.ch .seal{grid-column:1/-1;height:44px}
 .ch button.on{background:var(--acc);color:#fff}
 .f.done .v{border-color:var(--acc);color:var(--acc)}
 .it.ok{border-color:light-dark(#f1b6ad,#6b2a22)}
@@ -177,6 +178,8 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lastOf=f=>st.last[f.id]??f.v;
 const has=f=>st.cur[f.id]!=null&&st.cur[f.id]!=='';
+// 카페의 개봉 품목은 '미개봉'을 고를 수 있음
+const canSeal=f=>f.loc==='c'&&f.l==='개봉';
 const num=s=>s==null||s===''||isNaN(+s)?null:+s;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 if(!st.date)st.date=today();
@@ -211,7 +214,7 @@ function fld(f,showLab){
     ?'<input class="v t" type="text" value="'+esc(cur)+'" placeholder="'+esc(last)+'" aria-label="'+esc(f.l||'수량')+'">'
     :'<button class="st" data-d="-1" aria-label="빼기">−</button><input class="v" type="text" inputmode="decimal" value="'+esc(cur)+'" placeholder="'+esc(last)+'" aria-label="'+esc(f.l||'수량')+'"><button class="st" data-d="1" aria-label="더하기">+</button>';
   let chips='';
-  if(f.k==='f')chips='<div class="ch">'+['0','0.1','0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9'].map(x=>'<button data-v="'+x+'"'+(cur===x?' class="on"':'')+'>'+x+'</button>').join('')+'</div>';
+  if(f.k==='f')chips='<div class="ch">'+['0','0.1','0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9'].map(x=>'<button data-v="'+x+'"'+(cur===x?' class="on"':'')+'>'+x+'</button>').join('')+(canSeal(f)?'<button class="seal'+(cur==='미개봉'?' on':'')+'" data-v="미개봉">미개봉</button>':'')+'</div>';
   if(f.k==='t')chips='<div class="ch">'+['넉넉','개봉넉넉','부족','0'].map(x=>'<button data-v="'+x+'"'+(cur===x?' class="on"':'')+'>'+x+'</button>').join('')+'</div>';
   return '<div class="f'+(cur!==''?' done':'')+'" data-id="'+f.id+'">'+lab+'<div class="r">'+ctl+'<span class="u">'+esc(f.u)+'</span><button class="same"'+(last===''?' hidden':'')+'>지난번 '+esc(last)+'</button></div>'+chips+'</div>';
 }
@@ -243,7 +246,7 @@ function build(){
   S.forEach(([h,its])=>{
     L.push(h);
     its.forEach(([n,t,fs])=>{
-      L.push(t.replace(/\{(\w)\}/g,(_,k)=>{const f=fs[k];if(has(f))return st.cur[f.id];miss.push(n+(f.loc==='w'?' (창고)':''));return '_'}));
+      L.push(t.replace(/\{(\w)\}/g,(_,k)=>{const f=fs[k];if(has(f))return st.cur[f.id];miss.push(n+(f.loc==='w'?' (창고)':''));return '_'}).replace(/개봉 ?미개봉/,'미개봉'));
     });
     L.push('');
   });
@@ -253,7 +256,7 @@ function build(){
 // 단톡방에 올린 결과 텍스트를 읽어 지난번 값을 뽑아냄. 띄어쓰기 차이는 무시
 const norm=s=>s.normalize('NFC').replace(/[\s\uFE0F\u200B]/g,'');
 function parseText(text){
-  const lines=text.split('\n').map(norm).filter(Boolean),vals={},miss=[];
+  const lines=text.split('\n').map(l=>norm(l).replace(/미개봉/g,'개봉미개봉')).filter(Boolean),vals={},miss=[];
   S.forEach(([h,its])=>its.forEach(([n,t,fs])=>{
     let keys,hit;
     for(const tpl of [t,OLD[n]]){
@@ -263,7 +266,7 @@ function parseText(text){
         const k=(p.match(/^\{(\w)\}$/)||[])[1];
         if(!k)return norm(p).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
         keys.push(k);
-        return fs[k].k==='t'?'(.+?)':'(\\d*\\.?\\d+|개봉넉넉|넉넉|부족|_)';
+        return fs[k].k==='t'?'(.+?)':'(\\d*\\.?\\d+|미개봉|개봉넉넉|넉넉|부족|_)';
       }).join('');
       const re=new RegExp('^'+src+'$');
       for(const l of lines){hit=l.match(re);if(hit)break}
@@ -411,7 +414,8 @@ document.addEventListener('click',e=>{
   const f=FI[fe.dataset.id];
   let v;
   if(b.dataset.d){
-    const base=num(st.cur[f.id])??num(lastOf(f))??0;
+    const now=has(f)?st.cur[f.id]:lastOf(f);
+    const base=now==='미개봉'?1:num(now)??num(lastOf(f))??0;
     const step=f.k==='f'?0.1:1;
     v=String(Math.max(0,Math.round((base+step*+b.dataset.d)*10)/10));
   }else if(b.classList.contains('same'))v=String(lastOf(f));
