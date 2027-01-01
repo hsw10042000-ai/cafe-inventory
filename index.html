@@ -27,10 +27,12 @@ header #pg{font-size:14px;color:#e8d6c4}
 header #pg b{color:#fff;font-size:20px}
 header #sy{width:100%;font-size:12px;color:#e8d6c4;margin-top:-6px}
 header #sy:empty{display:none}
+#home{min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #6b5040;color:#f6ece1;font-size:14px}
+#home[hidden]{display:none}
 .bar{height:5px;background:#4a3326;border-radius:3px;overflow:hidden;width:100%}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 </style>
-<header><div class="w"><h1 id="ttl">재고 체크</h1><div id="pg"></div><div id="sy" role="status"></div><div class="bar"><i id="pb"></i></div></div></header>
+<header><div class="w"><h1 id="ttl">재고 체크</h1><button id="home" hidden>처음으로</button><div id="pg"></div><div id="sy" role="status"></div><div class="bar"><i id="pb"></i></div></div></header>
 
 <style>
 main{max-width:720px;margin:auto;padding:12px 12px 24px}
@@ -61,6 +63,14 @@ h2{font-size:15px;margin:0 4px 8px;font-weight:700}
 .it.ok .nm::after{content:" ✓";color:var(--acc)}
 .only .f.done,.only .it.ok{display:none}
 .only .it.ok .f{display:none}
+.hd{display:flex;align-items:flex-start;gap:8px}
+.hd .nm{flex:1;min-width:0}
+.chk{min-width:84px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);font-size:15px;font-weight:600}
+.chk[aria-pressed=true]{background:#2e7d4f;border-color:#2e7d4f;color:#fff}
+.mgr .it.ok{border-color:var(--line)}
+.mgr .it.ok .nm::after{content:none}
+.mgr .it.checked{border-color:#2e7d4f}
+.unchk .it.checked{display:none}
 .empty{text-align:center;color:var(--mute);padding:40px 0}
 </style>
 <main id="m"></main>
@@ -82,6 +92,7 @@ textarea{width:100%;min-height:320px;border:1.5px solid var(--line);border-radiu
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1.5px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:5}
 nav .w{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 nav button{height:52px;border-radius:12px;font-size:15px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+nav[hidden]{display:none}
 nav button small{font-size:12px;font-weight:400}
 nav button[aria-current=true]{background:var(--esp);color:#f6ece1}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--esp);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap}
@@ -192,17 +203,24 @@ try{code=localStorage.getItem(CK)||'';const q=new URLSearchParams(location.searc
 
 const m=document.getElementById('m'),pg=document.getElementById('pg'),pb=document.getElementById('pb'),nv=document.getElementById('nv'),ttl=document.getElementById('ttl');
 const TABS=[['i','정보'],['w','창고'],['c','카페'],['r','결과']];
-let tab='i',only=false;
+let tab='s',only=false;
+let role=null; // 's' 스탭, 'm' 매니저 (저장하지 않음)
+// 매니저 확인: 품목·구역(창고/카페)별. st.cur에 넣어 입력값과 같은 방식으로 공유
+const chkKey=(si,ii,loc)=>'chk:'+si+'.'+ii+':'+loc;
+const chkKeys=loc=>S.flatMap(([h,its],si)=>its.flatMap(([n,t,fs],ii)=>['w','c'].filter(l=>(!loc||l===loc)&&Object.values(fs).some(f=>f.loc===l)).map(l=>chkKey(si,ii,l))));
+const chkCnt=loc=>{const a=chkKeys(loc);return [a.filter(k=>st.cur[k]).length,a.length]};
 
 const fieldsOf=loc=>Object.values(FI).filter(f=>f.loc===loc);
 const cnt=loc=>{const a=fieldsOf(loc);return [a.filter(has).length,a.length]};
 
 function prog(){
-  const [wd,wt]=cnt('w'),[cd,ct]=cnt('c');
+  const count=role==='m'?chkCnt:cnt;
+  const [wd,wt]=count('w'),[cd,ct]=count('c');
   let d,t;
   if(tab==='w'){d=wd;t=wt}else if(tab==='c'){d=cd;t=ct}else{d=wd+cd;t=wt+ct}
-  pg.innerHTML='<b>'+d+'</b> / '+t;
-  pb.style.width=(t?d/t*100:0)+'%';
+  pg.innerHTML=tab==='s'?'':(role==='m'?'확인 ':'')+'<b>'+d+'</b> / '+t;
+  nv.parentNode.hidden=document.getElementById('home').hidden=tab==='s';
+  pb.style.width=(tab!=='s'&&t?d/t*100:0)+'%';
   nv.innerHTML=TABS.map(([k,n])=>{let s='';if(k==='w')s=wd+'/'+wt;if(k==='c')s=cd+'/'+ct;return '<button data-t="'+k+'" aria-current="'+(k===tab)+'">'+n+(s?'<small>'+s+'</small>':'')+'</button>'}).join('');
   document.querySelectorAll('.it').forEach(el=>el.classList.toggle('ok',[...el.querySelectorAll('.f')].every(x=>x.classList.contains('done'))));
 }
@@ -219,20 +237,27 @@ function fld(f,showLab){
   return '<div class="f'+(cur!==''?' done':'')+'" data-id="'+f.id+'">'+lab+'<div class="r">'+ctl+'<span class="u">'+esc(f.u)+'</span><button class="same"'+(last===''?' hidden':'')+'>지난번 '+esc(last)+'</button></div>'+chips+'</div>';
 }
 
+function startView(){
+  return '<div class="form"><p class="intro">누구로 들어갈까요?</p><button class="big save" data-role="s">스탭 (재고 세기)</button><button class="big" data-role="m">매니저 (확인하기)</button></div>';
+}
+
 function stepView(loc){
-  const intro=loc==='w'
+  const mg=role==='m';
+  const intro=mg?'품목별로 수량을 보고 맞으면 "확인"을 누르세요. 틀리면 바로 고치면 돼요.':loc==='w'
     ?'창고에 있는 것부터 세요. 카페와 창고 두 곳에 있는 품목은 여기서 창고 몫만 입력하면 돼요.'
     :'카페 구역이에요. 창고 몫은 앞에서 입력했으니 카페에 있는 것만 세면 돼요.';
-  const body=S.map(([h,its])=>{
-    const rows=its.map(([n,t,fs,hint])=>{
+  const body=S.map(([h,its],si)=>{
+    const rows=its.map(([n,t,fs,hint],ii)=>{
       const ks=Object.keys(fs).filter(k=>fs[k].loc===loc);
       if(!ks.length)return '';
       const multi=ks.length>1;
-      return '<div class="it"><div class="nm">'+esc(n)+(hint?'<small>'+esc(hint)+'</small>':'')+'</div>'+ks.map(k=>fld(fs[k],multi||!!fs[k].l)).join('')+'</div>';
+      const key=chkKey(si,ii,loc),on=!!st.cur[key];
+      const nm='<div class="nm">'+esc(n)+(hint?'<small>'+esc(hint)+'</small>':'')+'</div>';
+      return '<div class="it'+(mg&&on?' checked':'')+'" data-k="'+key+'">'+(mg?'<div class="hd">'+nm+'<button class="chk" aria-pressed="'+on+'">'+(on?'☑':'☐')+' 확인</button></div>':nm)+ks.map(k=>fld(fs[k],multi||!!fs[k].l)).join('')+'</div>';
     }).join('');
     return rows?'<section><h2>'+esc(h)+'</h2>'+rows+'</section>':'';
   }).join('');
-  return '<p class="intro">'+intro+' 회색 숫자는 지난번 값이고, 그대로면 \'지난번\' 버튼을 누르면 돼요.</p><div class="tools"><button class="tg" id="only" aria-pressed="'+only+'">남은 것만 보기</button></div><div class="'+(only?'only':'')+'" id="lst">'+body+'</div>'+(loc==='w'?'<button class="big" data-go="c">카페로 넘어가기</button>':'<button class="big" data-go="r">결과 보기</button>');
+  return '<p class="intro">'+intro+' 회색 숫자는 지난번 값이고, 그대로면 \'지난번\' 버튼을 누르면 돼요.</p><div class="tools"><button class="tg" id="only" aria-pressed="'+only+'">'+(mg?'미확인만 보기':'남은 것만 보기')+'</button></div><div class="'+(mg?'mgr'+(only?' unchk':''):only?'only':'')+'" id="lst">'+body+'</div>'+(loc==='w'?'<button class="big" data-go="c">카페로 넘어가기</button>':'<button class="big" data-go="r">결과 보기</button>');
 }
 
 const WD=['일','월','화','수','목','금','토'];
@@ -300,7 +325,8 @@ function infoView(){
 
 function resultView(){
   const [txt,miss]=build();
-  return (miss.length?'<div class="warn"><b>'+miss.length+'개 미입력</b> · 결과에 _로 표시돼요<br>'+esc(miss.slice(0,12).join(', '))+(miss.length>12?' 외 '+(miss.length-12)+'개':'')+'</div>':'<div class="warn">전부 입력했어요.</div>')
+  const [on,all]=chkCnt();
+  return (role==='m'?'<div class="warn">'+(on<all?'<b>미확인 '+(all-on)+'개</b>':'전부 확인했어요.')+'</div>':'')+(miss.length?'<div class="warn"><b>'+miss.length+'개 미입력</b> · 결과에 _로 표시돼요<br>'+esc(miss.slice(0,12).join(', '))+(miss.length>12?' 외 '+(miss.length-12)+'개':'')+'</div>':'<div class="warn">전부 입력했어요.</div>')
   +'<textarea id="out" data-o="'+esc(txt)+'" aria-label="결과 텍스트">'+esc(txt)+'</textarea>'
   +'<button class="big save" id="save">현재 내용 저장 <em>꼭 누르기</em></button>'
   +'<button class="big" id="copy">복사하기</button>'
@@ -309,8 +335,9 @@ function resultView(){
 
 function go(t,keep){
   tab=t;
+  if(t==='s'){role=null;only=false}
   ttl.textContent=t==='w'?'창고':t==='c'?'카페':t==='r'?'결과':'재고 체크';
-  m.innerHTML=t==='i'?infoView():t==='r'?resultView():stepView(t);
+  m.innerHTML=t==='s'?startView():t==='i'?infoView():t==='r'?resultView():stepView(t);
   prog();if(!keep)window.scrollTo(0,0);
 }
 
@@ -319,6 +346,10 @@ function setVal(fe,f,v,write){
   if(write)fe.querySelector('.v').value=v;
   fe.classList.toggle('done',v!=='');
   fe.querySelectorAll('.ch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(role!=='m'){
+    const [si,ii]=f.id.split('.'),key=chkKey(si,ii,f.loc);
+    if(st.cur[key]){delete st.cur[key];queue(key,'')}
+  }
   save();prog();queue(f.id,v);
 }
 
@@ -375,7 +406,12 @@ function refresh(){
     fe.classList.toggle('done',v!=='');
     fe.querySelectorAll('.ch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   });
+  document.querySelectorAll('.it').forEach(el=>markChk(el,!!st.cur[el.dataset.k]));
   prog();
+}
+function markChk(el,on){
+  const b=el.querySelector('.chk');if(!b)return;
+  b.setAttribute('aria-pressed',on);b.textContent=(on?'☑':'☐')+' 확인';el.classList.toggle('checked',on);
 }
 
 let toastT;
@@ -384,9 +420,16 @@ function toast(s){const t=document.getElementById('toast');t.textContent=s;t.cla
 let armed=false;
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.role){role=b.dataset.role;go('i');return}
+  if(b.id==='home'){go('s');return}
+  if(b.classList.contains('chk')){
+    const el=b.closest('.it'),key=el.dataset.k,on=!st.cur[key];
+    if(on)st.cur[key]='1';else delete st.cur[key];
+    markChk(el,on);save();prog();queue(key,on?'1':'');return;
+  }
   if(b.dataset.t){go(b.dataset.t);return}
   if(b.dataset.go){go(b.dataset.go);return}
-  if(b.id==='only'){only=!only;b.setAttribute('aria-pressed',only);document.getElementById('lst').classList.toggle('only',only);return}
+  if(b.id==='only'){only=!only;b.setAttribute('aria-pressed',only);document.getElementById('lst').classList.toggle(role==='m'?'unchk':'only',only);return}
   if(b.id==='reset'){
     if(!armed){armed=true;b.textContent='한 번 더 누르면 이번 입력값이 비워져요';setTimeout(()=>{armed=false;b.textContent='새로 시작 (입력값 비우기)'},3000);return}
     st.cur={};st.date=today();save();armed=false;pend={};delete meta.date;sync({op:'reset',date:st.date});go('i');toast('비웠어요. 지난번 값은 그대로예요');return;
@@ -433,7 +476,7 @@ document.addEventListener('input',e=>{
   setVal(fe,FI[fe.dataset.id],el.value.trim(),false);
 });
 
-go('i');
+go('s');
 if(API){
   sync();
   setInterval(()=>{if(document.visibilityState==='visible')sync()},15000);
