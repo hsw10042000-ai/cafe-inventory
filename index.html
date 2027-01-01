@@ -107,22 +107,22 @@ const S=[
  ['컵홀더 L','-컵홀더 L {a}',{a:W('0.5','박스','창고','f')}],
  ['홀리데이컵홀더 R','홀리데이컵홀더 R 개봉{a}',{a:W('0.4','박스','창고','f')}]]],
 ['❤️1-2 아이스크림머신 아래 + 창고',[
- ['드링킹리드 R','드링킹리드 R {c}줄 + (창고 {w}줄)',{c:C('4','줄'),w:W('16','줄')}],
+ ['드링킹리드 R','드링킹리드 R {c}줄 + (창고 {y}박스 + {w}봉)',{c:C('4','줄'),y:W('','박스','창고 박스'),w:W('16','봉','창고 낱봉')}],
  ['드링킹리드 L','드링킹리드 L {c}줄',{c:C('3','줄')}],
- ['돔뚜껑 R','돔뚜껑 R {c}줄 + (창고 {w}박스)',{c:C('4','줄'),w:W('1','박스')}],
+ ['돔뚜껑 R','돔뚜껑 R {c}줄 + (창고 {w}박스 + {x}봉)',{c:C('4','줄'),w:W('1','박스','창고 박스'),x:W('','봉','창고 낱봉')}],
  ['돔뚜껑 L','돔뚜껑 L {c}줄',{c:C('4','줄')}],
  ['핫리드','핫리드 {c}줄',{c:C('1','줄')}],
- ['일회용나이프','일회용나이프 {c} + (창고 {w}줄)',{c:C('1','줄'),w:W('1','줄')}],
- ['일회용포크','일회용포크 {c}줄 + (창고 {w}줄)',{c:C('2','줄'),w:W('5','줄')}],
+ ['일회용나이프','일회용나이프 {c} + (창고 {y}박스 + {w}봉)',{c:C('1','줄'),y:W('','박스','창고 박스'),w:W('1','봉','창고 낱봉')}],
+ ['일회용포크','일회용포크 {c}줄 + (창고 {y}박스 + {w}봉)',{c:C('2','줄'),y:W('','박스','창고 박스'),w:W('5','봉','창고 낱봉')}],
  ['일회용숟가락','일회용숟가락 {c}줄',{c:C('1','줄')}]]],
 ['❤️1-3 일회용컵 (진열장 + 창고)',[
  ['플라스틱 숏(S)','플라스틱 숏(S) 하부장 {a}줄 + 블랜더쪽 {b}개',{a:C('1','줄','하부장'),b:C('44','개','블랜더쪽 낱개')}],
- ['플라스틱컵 R','플라스틱컵 R {c}줄 + (창고 {w}줄)',{c:C('4','줄'),w:W('12','줄')}],
+ ['플라스틱컵 R','플라스틱컵 R {c}줄 + (창고 {y}박스 + {w}봉)',{c:C('4','줄'),y:W('','박스','창고 박스'),w:W('12','봉','창고 낱봉')}],
  ['플라스틱컵 L','플라스틱컵 L {c}줄',{c:C('3','줄')}],
  ['플라스틱컵 M','플라스틱컵 M {c}줄',{c:C('2','줄')}],
  ['엠블럼종이컵 숏(S)','엠블럼종이컵 숏(S) 하부장 {a} 블랜더쪽 {b}개',{a:C('1','줄','하부장'),b:C('12','개','블랜더쪽 낱개')}],
- ['엠블럼종이컵 R','엠블럼종이컵 R {c}줄 + (창고 {w}줄)',{c:C('3','줄'),w:W('7','줄')}],
- ['엠블럼종이컵 L','엠블럼종이컵 L {c}줄 + (창고 {w}박스)',{c:C('4','줄'),w:W('1','박스')}]]],
+ ['엠블럼종이컵 R','엠블럼종이컵 R {c}줄 + (창고 {y}박스 + {w}봉)',{c:C('3','줄'),y:W('','박스','창고 박스'),w:W('7','봉','창고 낱봉')}],
+ ['엠블럼종이컵 L','엠블럼종이컵 L {c}줄 + (창고 {w}박스 + {x}봉)',{c:C('4','줄'),w:W('1','박스','창고 박스'),x:W('','봉','창고 낱봉')}]]],
 ['❤️1-4 컨디먼트바 + 창고',[
  ['냅킨','냅킨 {c}개 + (창고 {w}개)',{c:C('7','개'),w:W('47','개')}]]],
 ['🧡2. 키친 과일 냉장고',[
@@ -155,6 +155,17 @@ const S=[
 ['💞13. 숫자초',[
  N('0️⃣','숫자초 0','1','2'),N('1️⃣','숫자초 1','1','1'),N('2️⃣','숫자초 2','2','3'),N('3️⃣','숫자초 3','1','1'),N('4️⃣','숫자초 4','1','1'),N('5️⃣','숫자초 5','1','1'),N('6️⃣','숫자초 6','1','1'),N('7️⃣','숫자초 7','1','1'),N('8️⃣','숫자초 8','1','1'),N('9️⃣','숫자초 9','1','1'),N('하트초 레드❤️','하트초 레드','1','3')]]
 ];
+
+// 표기를 바꾸기 전의 단톡방 글도 지난번 값으로 읽기 위한 예전 템플릿
+const OLD={
+ '드링킹리드 R':'드링킹리드 R {c}줄 + (창고 {w}줄)',
+ '돔뚜껑 R':'돔뚜껑 R {c}줄 + (창고 {w}박스)',
+ '일회용나이프':'일회용나이프 {c} + (창고 {w}줄)',
+ '일회용포크':'일회용포크 {c}줄 + (창고 {w}줄)',
+ '플라스틱컵 R':'플라스틱컵 R {c}줄 + (창고 {w}줄)',
+ '엠블럼종이컵 R':'엠블럼종이컵 R {c}줄 + (창고 {w}줄)',
+ '엠블럼종이컵 L':'엠블럼종이컵 L {c}줄 + (창고 {w}박스)'
+};
 
 const FI={};
 S.forEach(([h,its],si)=>its.forEach((it,ii)=>{for(const k in it[2]){const f=it[2][k];f.id=si+'.'+ii+'.'+k;FI[f.id]=f}}));
@@ -202,7 +213,7 @@ function fld(f,showLab){
   let chips='';
   if(f.k==='f')chips='<div class="ch">'+['0','0.1','0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9'].map(x=>'<button data-v="'+x+'"'+(cur===x?' class="on"':'')+'>'+x+'</button>').join('')+'</div>';
   if(f.k==='t')chips='<div class="ch">'+['넉넉','개봉넉넉','부족','0'].map(x=>'<button data-v="'+x+'"'+(cur===x?' class="on"':'')+'>'+x+'</button>').join('')+'</div>';
-  return '<div class="f'+(cur!==''?' done':'')+'" data-id="'+f.id+'">'+lab+'<div class="r">'+ctl+'<span class="u">'+esc(f.u)+'</span><button class="same">지난번 '+esc(last)+'</button></div>'+chips+'</div>';
+  return '<div class="f'+(cur!==''?' done':'')+'" data-id="'+f.id+'">'+lab+'<div class="r">'+ctl+'<span class="u">'+esc(f.u)+'</span><button class="same"'+(last===''?' hidden':'')+'>지난번 '+esc(last)+'</button></div>'+chips+'</div>';
 }
 
 function stepView(loc){
@@ -244,15 +255,20 @@ const norm=s=>s.normalize('NFC').replace(/[\s\uFE0F\u200B]/g,'');
 function parseText(text){
   const lines=text.split('\n').map(norm).filter(Boolean),vals={},miss=[];
   S.forEach(([h,its])=>its.forEach(([n,t,fs])=>{
-    const keys=[];
-    const src=t.split(/(\{\w\})/).map(p=>{
-      const k=(p.match(/^\{(\w)\}$/)||[])[1];
-      if(!k)return norm(p).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      keys.push(k);
-      return fs[k].k==='t'?'(.+?)':'(\\d*\\.?\\d+|개봉넉넉|넉넉|부족|_)';
-    }).join('');
-    const re=new RegExp('^'+src+'$');
-    let hit;for(const l of lines){hit=l.match(re);if(hit)break}
+    let keys,hit;
+    for(const tpl of [t,OLD[n]]){
+      if(!tpl)continue;
+      keys=[];
+      const src=tpl.split(/(\{\w\})/).map(p=>{
+        const k=(p.match(/^\{(\w)\}$/)||[])[1];
+        if(!k)return norm(p).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+        keys.push(k);
+        return fs[k].k==='t'?'(.+?)':'(\\d*\\.?\\d+|개봉넉넉|넉넉|부족|_)';
+      }).join('');
+      const re=new RegExp('^'+src+'$');
+      for(const l of lines){hit=l.match(re);if(hit)break}
+      if(hit)break;
+    }
     if(!hit){miss.push(n);return}
     keys.forEach((k,i)=>{if(hit[i+1]!=='_')vals[fs[k].id]=hit[i+1]});
   }));
@@ -351,7 +367,8 @@ function refresh(){
   else document.querySelectorAll('.f').forEach(fe=>{
     const f=FI[fe.dataset.id],v=st.cur[f.id]??'',l=lastOf(f),inp=fe.querySelector('.v');
     if(inp!==a)inp.value=v;
-    inp.placeholder=l;fe.querySelector('.same').textContent='지난번 '+l;
+    const same=fe.querySelector('.same');
+    inp.placeholder=l;same.textContent='지난번 '+l;same.hidden=l==='';
     fe.classList.toggle('done',v!=='');
     fe.querySelectorAll('.ch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   });
