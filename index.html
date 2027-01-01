@@ -68,6 +68,7 @@ h2{font-size:15px;margin:0 4px 8px;font-weight:700}
 .form label{display:block;font-size:14px;color:var(--mute);margin:14px 4px 4px}
 .form input{width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;background:var(--card)}
 .big{display:block;width:100%;height:54px;border-radius:14px;background:var(--acc);color:#fff;font-weight:700;font-size:17px;margin-top:16px}
+.big.save{background:var(--esp);color:#f6ece1}.big.save em{font-style:normal;font-size:14px;background:#ffd84d;color:#3a2618;border-radius:999px;padding:3px 10px;margin-left:6px;white-space:nowrap}
 .sub{display:block;width:100%;height:48px;border-radius:14px;border:1.5px solid var(--line);font-size:15px;margin-top:10px}
 textarea{width:100%;min-height:320px;border:1.5px solid var(--line);border-radius:14px;padding:12px;font:14px/1.55 "IBM Plex Sans KR",sans-serif;background:var(--card);color:var(--ink)}
 .warn{background:var(--lat);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px}
@@ -275,15 +276,16 @@ function infoView(){
   +'<button class="sub" id="reset">새로 시작 (입력값 비우기)</button>'
   +'<label for="imp">지난번 값 불러오기 (단톡방의 재고 글을 통째로 붙여넣기)</label><textarea id="imp" placeholder="재고체크리스트 …"></textarea>'
   +'<button class="sub" id="impbtn">이 글로 지난번 값 바꾸기</button><p class="intro" id="impmsg" role="status"></p>'
-  +'<ol class="steps"><li>숫자칸이 비어 있으면 지난번 값이 회색으로 보여요.</li><li>−/+는 지난번 값에서 시작해요.</li><li>개봉 품목은 0.1~0.9 버튼으로 바로 골라요.</li><li>결과에서 복사하면 이번 값이 다음 달 기본값으로 저장돼요.</li></ol></div>';
+  +'<ol class="steps"><li>숫자칸이 비어 있으면 지난번 값이 회색으로 보여요.</li><li>−/+는 지난번 값에서 시작해요.</li><li>개봉 품목은 0.1~0.9 버튼으로 바로 골라요.</li><li>결과에서 "현재 내용 저장"을 누르면 이번 값이 다음 달 기본값이 돼요.</li></ol></div>';
 }
 
 function resultView(){
   const [txt,miss]=build();
   return (miss.length?'<div class="warn"><b>'+miss.length+'개 미입력</b> · 결과에 _로 표시돼요<br>'+esc(miss.slice(0,12).join(', '))+(miss.length>12?' 외 '+(miss.length-12)+'개':'')+'</div>':'<div class="warn">전부 입력했어요.</div>')
   +'<textarea id="out" data-o="'+esc(txt)+'" aria-label="결과 텍스트">'+esc(txt)+'</textarea>'
+  +'<button class="big save" id="save">현재 내용 저장 <em>꼭 누르기</em></button>'
   +'<button class="big" id="copy">복사하기</button>'
-  +'<p class="intro">복사하면 이번에 입력한 값이 다음 달 기본값(회색 숫자)으로 저장돼요. 텍스트는 복사 전에 직접 고쳐도 돼요.</p>';
+  +'<p class="intro">"현재 내용 저장"을 눌러야 이번에 입력한 값이 다음 달 기본값(회색 숫자)이 돼요. 복사하기는 복사만 해요. 텍스트는 직접 고쳐도 돼요.</p>';
 }
 
 function go(t,keep){
@@ -377,9 +379,13 @@ document.addEventListener('click',e=>{
     try{navigator.clipboard.writeText(u).then(ok,()=>prompt('이 링크를 복사하세요',u))}catch(x){prompt('이 링크를 복사하세요',u)}
     return;
   }
+  if(b.id==='save'){
+    st.last=Object.assign({},st.last,st.cur);save();sync({op:'commit',text:document.getElementById('out').value});toast('저장됨 · 다음 달 기본값으로 반영');
+    return;
+  }
   if(b.id==='copy'){
     const ta=document.getElementById('out');
-    const done=()=>{st.last=Object.assign({},st.last,st.cur);save();sync({op:'commit',text:ta.value});toast('복사됨 · 다음 달 기본값으로 저장')};
+    const done=()=>toast('복사됨 · 단톡방에 붙여넣기');
     const fb=()=>{ta.select();try{document.execCommand('copy');done()}catch(x){toast('텍스트를 길게 눌러 복사해 주세요')}};
     try{navigator.clipboard.writeText(ta.value).then(done,fb)}catch(x){fb()}
     return;
