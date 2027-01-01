@@ -65,7 +65,12 @@ h2{font-size:15px;margin:0 4px 8px;font-weight:700}
 .only .it.ok .f{display:none}
 .hd{display:flex;align-items:flex-start;gap:8px}
 .hd .nm{flex:1;min-width:0}
-.chk{min-width:84px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);font-size:15px;font-weight:600}
+.chk,.low,.unlow{min-height:44px;border-radius:12px;border:1.5px solid var(--line);font-size:15px;font-weight:600}
+.chk{min-width:76px}
+.low,.unlow{min-width:56px}
+.low[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.lowc{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.lowc p{margin:4px 0 0;font-size:15px;color:var(--mute)}
 .chk[aria-pressed=true]{background:#2e7d4f;border-color:#2e7d4f;color:#fff}
 .mgr .it.ok{border-color:var(--line)}
 .mgr .it.ok .nm::after{content:none}
@@ -208,6 +213,9 @@ let role=null; // 's' 스탭, 'm' 매니저 (저장하지 않음)
 // 매니저 확인: 품목·구역(창고/카페)별. st.cur에 넣어 입력값과 같은 방식으로 공유
 const chkKey=(si,ii,loc)=>'chk:'+si+'.'+ii+':'+loc;
 const chkKeys=loc=>S.flatMap(([h,its],si)=>its.flatMap(([n,t,fs],ii)=>['w','c'].filter(l=>(!loc||l===loc)&&Object.values(fs).some(f=>f.loc===l)).map(l=>chkKey(si,ii,l))));
+// 매니저 '부족' 표시: 품목당 하나
+const lowKey=(si,ii)=>'low:'+si+'.'+ii;
+const lowCnt=()=>S.flatMap(([h,its],si)=>its.map((it,ii)=>lowKey(si,ii))).filter(k=>st.cur[k]).length;
 const chkCnt=loc=>{const a=chkKeys(loc);return [a.filter(k=>st.cur[k]).length,a.length]};
 
 const fieldsOf=loc=>Object.values(FI).filter(f=>f.loc===loc);
@@ -221,7 +229,9 @@ function prog(){
   pg.innerHTML=tab==='s'?'':(role==='m'?'확인 ':'')+'<b>'+d+'</b> / '+t;
   nv.parentNode.hidden=document.getElementById('home').hidden=tab==='s';
   pb.style.width=(tab!=='s'&&t?d/t*100:0)+'%';
-  nv.innerHTML=TABS.map(([k,n])=>{let s='';if(k==='w')s=wd+'/'+wt;if(k==='c')s=cd+'/'+ct;return '<button data-t="'+k+'" aria-current="'+(k===tab)+'">'+n+(s?'<small>'+s+'</small>':'')+'</button>'}).join('');
+  const tabs=role==='m'?[...TABS,['l','부족']]:TABS;
+  nv.style.gridTemplateColumns='repeat('+tabs.length+',minmax(0,1fr))';
+  nv.innerHTML=tabs.map(([k,n])=>{let s='';if(k==='l')s=lowCnt()+'개';if(k==='w')s=wd+'/'+wt;if(k==='c')s=cd+'/'+ct;return '<button data-t="'+k+'" aria-current="'+(k===tab)+'">'+n+(s?'<small>'+s+'</small>':'')+'</button>'}).join('');
   document.querySelectorAll('.it').forEach(el=>el.classList.toggle('ok',[...el.querySelectorAll('.f')].every(x=>x.classList.contains('done'))));
 }
 
@@ -253,11 +263,27 @@ function stepView(loc){
       const multi=ks.length>1;
       const key=chkKey(si,ii,loc),on=!!st.cur[key];
       const nm='<div class="nm">'+esc(n)+(hint?'<small>'+esc(hint)+'</small>':'')+'</div>';
-      return '<div class="it'+(mg&&on?' checked':'')+'" data-k="'+key+'">'+(mg?'<div class="hd">'+nm+'<button class="chk" aria-pressed="'+on+'">'+(on?'☑':'☐')+' 확인</button></div>':nm)+ks.map(k=>fld(fs[k],multi||!!fs[k].l)).join('')+'</div>';
+      return '<div class="it'+(mg&&on?' checked':'')+'" data-k="'+key+'">'+(mg?'<div class="hd">'+nm+'<button class="chk" aria-pressed="'+on+'">'+(on?'☑':'☐')+' 확인</button><button class="low" data-low="'+lowKey(si,ii)+'" aria-pressed="'+!!st.cur[lowKey(si,ii)]+'">부족</button></div>':nm)+ks.map(k=>fld(fs[k],multi||!!fs[k].l)).join('')+'</div>';
     }).join('');
     return rows?'<section><h2>'+esc(h)+'</h2>'+rows+'</section>':'';
   }).join('');
   return '<p class="intro">'+intro+' 회색 숫자는 지난번 값이고, 그대로면 \'지난번\' 버튼을 누르면 돼요.</p><div class="tools"><button class="tg" id="only" aria-pressed="'+only+'">'+(mg?'미확인만 보기':'남은 것만 보기')+'</button></div><div class="'+(mg?'mgr'+(only?' unchk':''):only?'only':'')+'" id="lst">'+body+'</div>'+(loc==='w'?'<button class="big" data-go="c">카페로 넘어가기</button>':'<button class="big" data-go="r">결과 보기</button>');
+}
+
+function lowView(){
+  const body=S.map(([h,its],si)=>{
+    const rows=its.map(([n,t,fs],ii)=>{
+      const key=lowKey(si,ii);
+      if(!st.cur[key])return '';
+      const qty=Object.values(fs).map(f=>{
+        const lab=f.loc==='c'?'카페'+(f.l?' '+f.l:''):f.l&&f.l!=='창고'&&f.l!=='박스'?f.l:'창고';
+        return lab+' '+(has(f)?st.cur[f.id]+f.u:'_');
+      }).join(' · ');
+      return '<div class="lowc"><div class="hd"><div class="nm">'+esc(n)+'</div><button class="unlow" data-un="'+key+'">해제</button></div><p>'+esc(qty)+'</p></div>';
+    }).join('');
+    return rows?'<section><h2>'+esc(h)+'</h2>'+rows+'</section>':'';
+  }).join('');
+  return body||'<p class="empty">부족으로 표시한 품목이 없어요.<br>창고·카페 화면에서 "부족"을 눌러 주세요.</p>';
 }
 
 const WD=['일','월','화','수','목','금','토'];
@@ -336,8 +362,8 @@ function resultView(){
 function go(t,keep){
   tab=t;
   if(t==='s'){role=null;only=false}
-  ttl.textContent=t==='w'?'창고':t==='c'?'카페':t==='r'?'결과':'재고 체크';
-  m.innerHTML=t==='s'?startView():t==='i'?infoView():t==='r'?resultView():stepView(t);
+  ttl.textContent=t==='l'?'부족':t==='w'?'창고':t==='c'?'카페':t==='r'?'결과':'재고 체크';
+  m.innerHTML=t==='l'?lowView():t==='s'?startView():t==='i'?infoView():t==='r'?resultView():stepView(t);
   prog();if(!keep)window.scrollTo(0,0);
 }
 
@@ -406,7 +432,9 @@ function refresh(){
     fe.classList.toggle('done',v!=='');
     fe.querySelectorAll('.ch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   });
+  if(tab==='l')go('l',true);
   document.querySelectorAll('.it').forEach(el=>markChk(el,!!st.cur[el.dataset.k]));
+  document.querySelectorAll('.low').forEach(b=>b.setAttribute('aria-pressed',!!st.cur[b.dataset.low]));
   prog();
 }
 function markChk(el,on){
@@ -427,6 +455,12 @@ document.addEventListener('click',e=>{
     if(on)st.cur[key]='1';else delete st.cur[key];
     markChk(el,on);save();prog();queue(key,on?'1':'');return;
   }
+  if(b.dataset.low){
+    const key=b.dataset.low,on=!st.cur[key];
+    if(on)st.cur[key]='1';else delete st.cur[key];
+    b.setAttribute('aria-pressed',on);save();prog();queue(key,on?'1':'');return;
+  }
+  if(b.dataset.un){delete st.cur[b.dataset.un];save();queue(b.dataset.un,'');go('l',true);return}
   if(b.dataset.t){go(b.dataset.t);return}
   if(b.dataset.go){go(b.dataset.go);return}
   if(b.id==='only'){only=!only;b.setAttribute('aria-pressed',only);document.getElementById('lst').classList.toggle(role==='m'?'unchk':'only',only);return}
