@@ -199,6 +199,8 @@ const canSeal=f=>f.loc==='c'&&f.l==='개봉';
 const num=s=>s==null||s===''||isNaN(+s)?null:+s;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 if(!st.date)st.date=today();
+// 입력한 날이 지나면 입력값·확인·부족 체크를 비움. st.cur.at = 마지막으로 입력한 날 (입력값과 같이 공유)
+const stale=c=>Object.keys(c).some(k=>k!=='at')&&!(c.at>=today());
 
 // 직원끼리 공유: Google Apps Script 웹앱 주소. 비어 있으면 폰에만 저장(공유 안 함)
 const API='https://script.google.com/macros/s/AKfycbw6zlpzfpFmYZLp187PvNX5tFZAT3GTXp7yEKN6ICQw7SJGpLWHDkPkBdR7kHb_uxA/exec';
@@ -346,7 +348,7 @@ function infoView(){
   +'<button class="sub" id="reset">새로 시작 (입력값 비우기)</button>'
   +'<label for="imp">지난번 값 불러오기 (단톡방의 재고 글을 통째로 붙여넣기)</label><textarea id="imp" placeholder="재고체크리스트 …"></textarea>'
   +'<button class="sub" id="impbtn">이 글로 지난번 값 바꾸기</button><p class="intro" id="impmsg" role="status"></p>'
-  +'<ol class="steps"><li>숫자칸이 비어 있으면 지난번 값이 회색으로 보여요.</li><li>−/+는 지난번 값에서 시작해요.</li><li>개봉 품목은 0.1~0.9 버튼으로 바로 골라요.</li><li>결과에서 "현재 내용 저장"을 누르면 이번 값이 다음 달 기본값이 돼요.</li></ol></div>';
+  +'<ol class="steps"><li>숫자칸이 비어 있으면 지난번 값이 회색으로 보여요.</li><li>−/+는 지난번 값에서 시작해요.</li><li>개봉 품목은 0.1~0.9 버튼으로 바로 골라요.</li><li>결과에서 "현재 내용 저장"을 누르면 이번 값이 다음 달 기본값이 되고 입력값과 체크는 비워져요.</li><li>입력한 날이 지나면, 다음에 열 때 입력값과 확인·부족 체크가 비워져요. 저장하지 않은 값은 남지 않으니 저장은 그날 안에 눌러 주세요.</li></ol></div>';
 }
 
 function resultView(){
@@ -356,11 +358,11 @@ function resultView(){
   +'<textarea id="out" data-o="'+esc(txt)+'" aria-label="결과 텍스트">'+esc(txt)+'</textarea>'
   +'<button class="big save" id="save">현재 내용 저장 <em>꼭 누르기</em></button>'
   +'<button class="big" id="copy">복사하기</button>'
-  +'<p class="intro">"현재 내용 저장"을 눌러야 이번에 입력한 값이 다음 달 기본값(회색 숫자)이 돼요. 복사하기는 복사만 해요. 텍스트는 직접 고쳐도 돼요.</p>';
+  +'<p class="intro">"현재 내용 저장"을 누르면 이번 값이 다음 달 기본값(회색 숫자)이 되고, 입력값과 확인·부족 체크는 비워져요. 아래 글은 이 화면에 있는 동안 남아 있으니 바로 복사하세요. 복사하기는 복사만 해요. 텍스트는 직접 고쳐도 돼요.</p>';
 }
 
 function go(t,keep){
-  tab=t;
+  tab=t;saved=false;
   if(t==='s'){role=null;only=false}
   ttl.textContent=t==='l'?'부족':t==='w'?'창고':t==='c'?'카페':t==='r'?'결과':'재고 체크';
   m.innerHTML=t==='l'?lowView():t==='s'?startView():t==='i'?infoView():t==='r'?resultView():stepView(t);
@@ -382,8 +384,9 @@ function setVal(fe,f,v,write){
 // ---- 공유 동기화 (API가 있을 때만) ----
 const sy=document.getElementById('sy');
 let pend={},meta={},ops=[],busy=false,again=false,ft;
+let check=true; // 화면을 연 뒤 서버의 지난 입력값을 아직 확인하지 않음
 const hm=()=>{const d=new Date();return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
-function queue(id,v){pend[id]=v===''?null:v;soon()}
+function queue(id,v){pend[id]=v===''?null:v;st.cur.at=pend.at=today();save();soon()}
 function queueMeta(k,v){meta[k]=v;soon()}
 function soon(){if(!API)return;clearTimeout(ft);ft=setTimeout(()=>sync(),700)}
 async function sync(op){
@@ -392,7 +395,11 @@ async function sync(op){
   if(!code){sy.textContent='매장 코드를 넣으면 직원끼리 공유돼요 · 지금은 이 폰에만 저장';return}
   if(busy){again=true;return}
   busy=true;clearTimeout(ft);
-  const sent=pend,sm=meta,so=ops;pend={};meta={};ops=[];
+  // 열고 나서 첫 요청은 받기만 함: 새로 넣은 값보다 먼저 서버의 지난 값을 확인해야 함
+  // (보내지 못한 "현재 내용 저장"이 있으면 그것부터 보냄)
+  const peek=check&&!ops.some(o=>o.op==='commit');
+  let sent={},sm={},so=[];
+  if(!peek){sent=pend;sm=meta;so=ops;pend={};meta={};ops=[]}
   const back=()=>{pend=Object.assign(sent,pend);meta=Object.assign(sm,meta);ops=so.concat(ops)};
   sy.textContent='저장 중…';
   let ok=false;
@@ -401,6 +408,9 @@ async function sync(op){
     const j=await r.json();
     if(j.ok){
       ok=true;
+      for(const o of so)if(o.op==='commit')for(const k of o.clear)if(!(k in pend)){pend[k]=null;again=true}
+      if(peek){check=false;expire(j.st.cur||{});if(Object.keys(pend).length||Object.keys(meta).length||ops.length)again=true}
+      else if(check)again=true;
       if(!j.st.rev&&(Object.keys(st.cur).length||Object.keys(st.last).length)){
         // 서버가 비어 있으면 이 폰의 기존 값을 처음 한 번 올림
         ops.push({op:'seed',cur:st.cur,last:st.last,mgr:st.mgr,staff:st.staff,date:st.date});again=true;
@@ -411,10 +421,24 @@ async function sync(op){
   busy=false;
   if(again&&ok){again=false;sync()}else again=false;
 }
+// 서버에 남은 지난 날의 값을 지움 (이번에 새로 넣은 칸은 그대로)
+function expire(c){
+  if(!stale(c))return;
+  for(const k in c)if(!(k in pend))pend[k]=null;
+  if(!('date' in meta))meta.date=today();
+}
+// 이 폰에 남은 지난 날의 값을 지움
+function dropOld(){
+  if(!stale(st.cur))return false;
+  st.cur={};st.date=today();save();
+  if(!ops.some(o=>o.op==='commit')){pend={};delete meta.date}
+  return true;
+}
 function applyRemote(r){
   const cur=Object.assign({},r.cur||{});
   for(const k in pend){if(pend[k]==null)delete cur[k];else cur[k]=pend[k]}
   const pick=k=>k in meta?meta[k]:(r[k]||st[k]||'');
+  for(const o of ops)if(o.op==='commit')for(const k of o.clear)delete cur[k]; // 아직 못 보낸 저장
   const nx={cur,last:r.last||{},mgr:pick('mgr'),staff:pick('staff'),date:pick('date')};
   const was=JSON.stringify({cur:st.cur,last:st.last,mgr:st.mgr,staff:st.staff,date:st.date});
   Object.assign(st,nx);save();
@@ -423,7 +447,7 @@ function applyRemote(r){
 function refresh(){
   const a=document.activeElement;
   if(tab==='i'){[['dt','date'],['mg','mgr'],['sf','staff']].forEach(([id,k])=>{const el=document.getElementById(id);if(el&&el!==a)el.value=st[k]})}
-  else if(tab==='r'){const o=document.getElementById('out');if(o&&o!==a&&o.value===o.dataset.o)go('r',true)}
+  else if(tab==='r'){const o=document.getElementById('out');if(!saved&&o&&o!==a&&o.value===o.dataset.o)go('r',true)}
   else document.querySelectorAll('.f').forEach(fe=>{
     const f=FI[fe.dataset.id],v=st.cur[f.id]??'',l=lastOf(f),inp=fe.querySelector('.v');
     if(inp!==a)inp.value=v;
@@ -445,7 +469,7 @@ function markChk(el,on){
 let toastT;
 function toast(s){const t=document.getElementById('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800)}
 
-let armed=false;
+let armed=false,saved=false; // saved: 저장 직후, 결과 글을 화면에 남겨 둠
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.role){role=b.dataset.role;go('i');return}
@@ -477,7 +501,10 @@ document.addEventListener('click',e=>{
     return;
   }
   if(b.id==='save'){
-    st.last=Object.assign({},st.last,st.cur);save();sync({op:'commit',text:document.getElementById('out').value});toast('저장됨 · 다음 달 기본값으로 반영');
+    const clear=Object.keys(st.cur).filter(k=>k!=='at');
+    if(!clear.length){toast('저장할 입력값이 없어요');return}
+    st.last=Object.assign({},st.last,st.cur);st.cur={};save();saved=true;prog();
+    sync({op:'commit',text:document.getElementById('out').value,clear});toast('저장하고 비웠어요 · 다음 달 기본값으로 반영');
     return;
   }
   if(b.id==='copy'){
@@ -510,11 +537,13 @@ document.addEventListener('input',e=>{
   setVal(fe,FI[fe.dataset.id],el.value.trim(),false);
 });
 
+dropOld();
 go('s');
+// 다른 앱에 갔다가 돌아온 것도 '다시 연 것'
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;check=true;if(dropOld())go(tab);sync()});
 if(API){
   sync();
   setInterval(()=>{if(document.visibilityState==='visible')sync()},15000);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
 }
 }
 </script>
