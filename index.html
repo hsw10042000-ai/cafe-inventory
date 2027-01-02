@@ -29,10 +29,15 @@ header #sy{width:100%;font-size:12px;color:#e8d6c4;margin-top:-6px}
 header #sy:empty{display:none}
 #home{min-height:44px;padding:0 12px;border-radius:12px;border:1.5px solid #6b5040;color:#f6ece1;font-size:14px}
 #home[hidden]{display:none}
+#more{width:44px;height:44px;border-radius:12px;font-size:24px;line-height:1;color:#f6ece1;align-self:center}
+#menu{position:absolute;right:max(12px,calc(50% - 360px));top:calc(100% - 6px);min-width:200px;background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 8px 24px #0004;padding:6px}
+#menu[hidden]{display:none}
+#menu button{display:block;width:100%;min-height:48px;padding:0 14px;border-radius:10px;text-align:left;font-size:16px}
+#menu button:hover{background:var(--lat)}
 .bar{height:5px;background:#4a3326;border-radius:3px;overflow:hidden;width:100%}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 </style>
-<header><div class="w"><h1 id="ttl">재고 체크</h1><button id="home" hidden>처음으로</button><div id="pg"></div><div id="sy" role="status"></div><div class="bar"><i id="pb"></i></div></div></header>
+<header><div class="w"><h1 id="ttl">재고 체크</h1><button id="home" hidden>처음으로</button><div id="pg"></div><button id="more" aria-label="메뉴" aria-expanded="false" aria-controls="menu">⋮</button><div id="sy" role="status"></div><div class="bar"><i id="pb"></i></div></div><div id="menu" hidden><button data-menu="u">업데이트 내용</button><button data-menu="q">수정 요청사항</button></div></header>
 
 <style>
 main{max-width:720px;margin:auto;padding:12px 12px 24px}
@@ -77,6 +82,12 @@ h2{font-size:15px;margin:0 4px 8px;font-weight:700}
 .mgr .it.checked{border-color:#2e7d4f}
 .unchk .it.checked{display:none}
 .empty{text-align:center;color:var(--mute);padding:40px 0}
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.card ul{margin:4px 0 0;padding-left:20px}
+.card p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.card small{color:var(--mute);font-size:13px}
+.card .hd{align-items:center}.card .hd b{flex:1}
+.card.done p{color:var(--mute);text-decoration:line-through}
 </style>
 <main id="m"></main>
 
@@ -188,7 +199,7 @@ const FI={};
 S.forEach(([h,its],si)=>its.forEach((it,ii)=>{for(const k in it[2]){const f=it[2][k];f.id=si+'.'+ii+'.'+k;FI[f.id]=f}}));
 
 const KEY='cafe-inv-v1';
-let st={cur:{},last:{},mgr:'',staff:'',date:''};
+let st={cur:{},last:{},mgr:'',staff:'',date:'',req:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s)st=Object.assign(st,s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -228,8 +239,11 @@ function prog(){
   const [wd,wt]=count('w'),[cd,ct]=count('c');
   let d,t;
   if(tab==='w'){d=wd;t=wt}else if(tab==='c'){d=cd;t=ct}else{d=wd+cd;t=wt+ct}
-  pg.innerHTML=tab==='s'?'':(role==='m'?'확인 ':'')+'<b>'+d+'</b> / '+t;
-  nv.parentNode.hidden=document.getElementById('home').hidden=tab==='s';
+  const extra=tab==='u'||tab==='q';
+  pg.innerHTML=tab==='s'||extra?'':(role==='m'?'확인 ':'')+'<b>'+d+'</b> / '+t;
+  document.getElementById('home').hidden=tab==='s';
+  nv.parentNode.hidden=tab==='s'||!role;
+  pb.parentNode.hidden=extra;
   pb.style.width=(tab!=='s'&&t?d/t*100:0)+'%';
   const tabs=role==='m'?[...TABS,['l','부족']]:TABS;
   nv.style.gridTemplateColumns='repeat('+tabs.length+',minmax(0,1fr))';
@@ -361,11 +375,28 @@ function resultView(){
   +'<p class="intro">"현재 내용 저장"을 누르면 이번 값이 다음 달 기본값(회색 숫자)이 되고, 입력값과 확인·부족 체크는 비워져요. 아래 글은 이 화면에 있는 동안 남아 있으니 바로 복사하세요. 복사하기는 복사만 해요. 텍스트는 직접 고쳐도 돼요.</p>';
 }
 
+// 업데이트 내용: 기능을 고칠 때 맨 위에 추가
+const UPDATES=[
+  ['2027-01-02',['오른쪽 위 ⋮ 메뉴에 "업데이트 내용", "수정 요청사항" 추가','"현재 내용 저장"을 누르면 입력값과 확인·부족 체크가 비워져요','입력한 날이 지나면 다음에 열 때 자동으로 비워져요','매니저 "부족" 표시와 부족 목록','매니저 확인 기능','카페 개봉 품목에 "미개봉" 버튼']],
+  ['2026-12-29',['단톡방 글을 붙여넣어 지난번 값 바꾸기']],
+  ['2026-12-15',['직원끼리 입력값 공유']],
+];
+function updateView(){
+  return UPDATES.map(([d,a])=>'<div class="card"><b>'+d+'</b><ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('');
+}
+// 수정 요청: st.req. wait = 아직 서버에 못 보낸 것 (폰에 저장해 두고 다시 보냄)
+function reqList(){
+  return [...st.req].reverse().map(r=>'<div class="card'+(r.done?' done':'')+'"><div class="hd"><b>'+esc(r.name||'이름 없음')+' <small>'+esc(r.date)+(r.wait?' · 전송 대기':'')+'</small></b><button class="unlow" data-req="'+esc(r.id)+'">'+(r.done?'다시 열기':'완료')+'</button></div><p>'+esc(r.text)+'</p></div>').join('')||'<p class="empty">아직 요청이 없어요.</p>';
+}
+function reqView(){
+  return '<div class="form"><p class="intro">고치거나 추가했으면 하는 것을 적어 주세요. 직원 모두가 볼 수 있어요.</p><label for="qn">이름</label><input id="qn" type="text" value="'+esc(st.staff)+'" placeholder="이름" maxlength="20"><label for="qt">요청 내용</label><textarea id="qt" maxlength="300" placeholder="예: 우유 칸을 추가해 주세요"></textarea><button class="big" id="qsend">보내기</button></div><h2 style="margin-top:20px">요청 목록</h2><div id="rq">'+reqList()+'</div>';
+}
+function showMenu(on){document.getElementById('menu').hidden=!on;document.getElementById('more').setAttribute('aria-expanded',on)}
 function go(t,keep){
   tab=t;saved=false;
   if(t==='s'){role=null;only=false}
-  ttl.textContent=t==='l'?'부족':t==='w'?'창고':t==='c'?'카페':t==='r'?'결과':'재고 체크';
-  m.innerHTML=t==='l'?lowView():t==='s'?startView():t==='i'?infoView():t==='r'?resultView():stepView(t);
+  ttl.textContent=t==='u'?'업데이트 내용':t==='q'?'수정 요청':t==='l'?'부족':t==='w'?'창고':t==='c'?'카페':t==='r'?'결과':'재고 체크';
+  m.innerHTML=t==='u'?updateView():t==='q'?reqView():t==='l'?lowView():t==='s'?startView():t==='i'?infoView():t==='r'?resultView():stepView(t);
   prog();if(!keep)window.scrollTo(0,0);
 }
 
@@ -401,21 +432,24 @@ async function sync(op){
   let sent={},sm={},so=[];
   if(!peek){sent=pend;sm=meta;so=ops;pend={};meta={};ops=[]}
   const back=()=>{pend=Object.assign(sent,pend);meta=Object.assign(sm,meta);ops=so.concat(ops)};
+  const reqs=peek?[]:st.req.filter(r=>r.wait).map(r=>({op:'req',r:{id:r.id,date:r.date,name:r.name,text:r.text,done:r.done}}));
   sy.textContent='저장 중…';
   let ok=false;
   try{
-    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code,cur:sent,meta:sm,ops:so})});
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code,cur:sent,meta:sm,ops:so.concat(reqs)})});
     const j=await r.json();
     if(j.ok){
       ok=true;
       for(const o of so)if(o.op==='commit')for(const k of o.clear)if(!(k in pend)){pend[k]=null;again=true}
-      if(peek){check=false;expire(j.st.cur||{});if(Object.keys(pend).length||Object.keys(meta).length||ops.length)again=true}
+      // 서버에 반영된 요청은 대기 표시를 뗌 (옛 서버 코드는 req를 돌려주지 않음)
+      if(j.st.req)for(const {r} of reqs){const x=st.req.find(y=>y.id===r.id);if(x&&x.done===r.done)delete x.wait}
+      if(peek){check=false;if(st.req.some(r=>r.wait))again=true;expire(j.st.cur||{});if(Object.keys(pend).length||Object.keys(meta).length||ops.length)again=true}
       else if(check)again=true;
       if(!j.st.rev&&(Object.keys(st.cur).length||Object.keys(st.last).length)){
         // 서버가 비어 있으면 이 폰의 기존 값을 처음 한 번 올림
         ops.push({op:'seed',cur:st.cur,last:st.last,mgr:st.mgr,staff:st.staff,date:st.date});again=true;
       }else applyRemote(j.st);
-      sy.textContent='직원끼리 공유 중 · '+hm()+' 저장됨';
+      sy.textContent=!j.st.req&&st.req.some(r=>r.wait)?'수정 요청은 서버 업데이트 후에 보내져요':'직원끼리 공유 중 · '+hm()+' 저장됨';
     }else{back();sy.textContent=j.err==='code'?'매장 코드가 맞지 않아요 · 이 폰에만 저장됨':'공유 저장 실패 · 이 폰에는 저장됨'}
   }catch(e){back();sy.textContent='연결 안 됨 · 이 폰에는 저장됨, 연결되면 다시 보내요'}
   busy=false;
@@ -440,7 +474,9 @@ function applyRemote(r){
   const pick=k=>k in meta?meta[k]:(r[k]||st[k]||'');
   for(const o of ops)if(o.op==='commit')for(const k of o.clear)delete cur[k]; // 아직 못 보낸 저장
   const nx={cur,last:r.last||{},mgr:pick('mgr'),staff:pick('staff'),date:pick('date')};
-  const was=JSON.stringify({cur:st.cur,last:st.last,mgr:st.mgr,staff:st.staff,date:st.date});
+  const wait=st.req.filter(x=>x.wait);
+  nx.req=r.req?r.req.filter(x=>!wait.some(w=>w.id===x.id)).concat(wait):st.req;
+  const was=JSON.stringify({cur:st.cur,last:st.last,mgr:st.mgr,staff:st.staff,date:st.date,req:st.req});
   Object.assign(st,nx);save();
   if(JSON.stringify(nx)!==was)refresh();
 }
@@ -457,6 +493,7 @@ function refresh(){
     fe.querySelectorAll('.ch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   });
   if(tab==='l')go('l',true);
+  if(tab==='q')document.getElementById('rq').innerHTML=reqList();
   document.querySelectorAll('.it').forEach(el=>markChk(el,!!st.cur[el.dataset.k]));
   document.querySelectorAll('.low').forEach(b=>b.setAttribute('aria-pressed',!!st.cur[b.dataset.low]));
   prog();
@@ -471,7 +508,22 @@ function toast(s){const t=document.getElementById('toast');t.textContent=s;t.cla
 
 let armed=false,saved=false; // saved: 저장 직후, 결과 글을 화면에 남겨 둠
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button');if(!b)return;
+  const b=e.target.closest('button');
+  if(b&&b.id==='more'){showMenu(document.getElementById('menu').hidden);return}
+  showMenu(false);
+  if(!b)return;
+  if(b.dataset.menu){go(b.dataset.menu);return}
+  if(b.id==='qsend'){
+    const text=document.getElementById('qt').value.trim();
+    if(!text){toast('요청 내용을 적어 주세요');return}
+    st.req.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:today(),name:document.getElementById('qn').value.trim(),text,done:false,wait:true});
+    save();document.getElementById('qt').value='';document.getElementById('rq').innerHTML=reqList();sync();
+    toast(API&&code?'요청을 보냈어요':'이 폰에 저장했어요 · 매장 코드를 넣으면 보내져요');return;
+  }
+  if(b.dataset.req){
+    const r=st.req.find(x=>x.id===b.dataset.req);if(!r)return;
+    r.done=!r.done;r.wait=true;save();document.getElementById('rq').innerHTML=reqList();sync();return;
+  }
   if(b.dataset.role){role=b.dataset.role;go('i');return}
   if(b.id==='home'){go('s');return}
   if(b.classList.contains('chk')){

@@ -19,6 +19,11 @@ function sh(name) {
   return ss.getSheetByName(name) || ss.insertSheet(name);
 }
 
+// 시트에서 수식으로 해석되지 않게
+function safe(s) {
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
+
 function handle(p) {
   if (String(p.code || '') !== CODE) return { ok: false, err: 'code' };
   const lock = LockService.getScriptLock();
@@ -28,11 +33,23 @@ function handle(p) {
     const raw = cell.getValue();
     const d = raw ? JSON.parse(raw) : { cur: {}, last: {}, mgr: '', staff: '', date: '', rev: 0 };
     const ops = p.ops || [];
-    let w = false;
+    let w = false, saveReq = false;
+    d.req = d.req || [];
 
     ops.forEach(o => {
       if (o.op === 'reset') { d.cur = {}; d.date = o.date || ''; w = true; }
       if (o.op === 'last') { Object.assign(d.last, o.last || {}); w = true; }
+      // 수정 요청: 같은 id면 완료 표시만 갱신. 최근 50건 보관, 새 요청은 '요청' 시트에도 남김
+      if (o.op === 'req' && o.r && o.r.id) {
+        const old = d.req.filter(x => x.id === o.r.id)[0];
+        if (old) old.done = !!o.r.done;
+        else {
+          const r = { id: String(o.r.id), date: String(o.r.date || ''), name: String(o.r.name || '').slice(0, 20), text: String(o.r.text || '').slice(0, 300), done: !!o.r.done };
+          d.req = d.req.concat(r).slice(-50);
+          sh('요청').appendRow([new Date(), safe(r.name), safe(r.text)]);
+        }
+        saveReq = true;
+      }
       if (o.op === 'seed' && !d.rev) {
         d.cur = o.cur || {}; d.last = o.last || {};
         d.mgr = o.mgr || ''; d.staff = o.staff || ''; d.date = o.date || ''; w = true;
@@ -54,7 +71,9 @@ function handle(p) {
       }
     });
 
-    if (w) { d.rev = (d.rev || 0) + 1; cell.setValue(JSON.stringify(d)); }
+    // 요청만 바뀐 경우에는 rev를 올리지 않음 (rev 0이면 폰의 기존 재고값을 처음 한 번 올림)
+    if (w) d.rev = (d.rev || 0) + 1;
+    if (w || saveReq) cell.setValue(JSON.stringify(d));
     return { ok: true, st: d };
   } finally {
     lock.releaseLock();

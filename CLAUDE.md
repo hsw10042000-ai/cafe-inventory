@@ -20,6 +20,11 @@
 
 - "현재 내용 저장"을 누르면 `last`에 반영한 뒤 `cur`를 비움. 서버의 `cur`는 `commit`이 성공한 뒤에 지움(`commit` 작업의 `clear`). 결과 글은 결과 화면을 벗어나기 전까지 남김(`saved`)
 
+## ⋮ 메뉴
+- 업데이트 내용: `index.html`의 `UPDATES` 배열. **기능을 바꾸면 맨 위에 한 줄 추가**
+- 수정 요청사항: `st.req`(`{id,date,name,text,done,wait}`). `wait`는 서버에 못 보낸 것. `req` 작업으로 보내며 서버는 최근 50건 보관 + `요청` 시트 기록
+- `apps-script.gs`를 바꾸면 Apps Script에서 "새 버전"으로 다시 배포해야 함 (`CODE` 줄은 매장 코드 유지)
+
 ## 구조
 - `index.html` 한 파일에 HTML/CSS/JS가 모두 들어 있음 (빌드 없음, 외부 라이브러리 없음, Google Fonts만 사용)
 - 품목 데이터는 `<script>` 안의 `S` 배열
